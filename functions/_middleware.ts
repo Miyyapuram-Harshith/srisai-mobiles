@@ -1,6 +1,7 @@
 /**
  * Global Middleware for Cloudflare Pages Functions
  * Enforces security headers, CORS protection, and payload guardrails across all API routes.
+ * SEO-friendly: API routes return noindex; HTML responses remain indexable.
  */
 
 export const onRequest: PagesFunction = async (context) => {
@@ -27,6 +28,7 @@ export const onRequest: PagesFunction = async (context) => {
         headers: {
           'Content-Type': 'application/json',
           'X-Content-Type-Options': 'nosniff',
+          'X-Robots-Tag': 'noindex',
         },
       }
     );
@@ -35,12 +37,18 @@ export const onRequest: PagesFunction = async (context) => {
   // 3. Process downstream API handler
   const response = await context.next();
 
-  // 4. Attach strict security headers to all responses
+  // 4. Attach strict security headers to all API responses
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'SAMEORIGIN');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+
+  // 5. Block search engines from indexing API routes
+  const url = new URL(context.request.url);
+  if (url.pathname.startsWith('/api/')) {
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
 
   return new Response(response.body, {
     status: response.status,
