@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sitemap — Sri Sai Mobiles
+  https://srisaimobiles.articlarity.com
+
+  NOTE: This is a React SPA with hash-based routing (/#page).
+  Google indexes the root URL only. All public "pages" are listed
+  here with their hash URLs so crawlers understand the site structure.
+  The canonical URL for every page is the root: /
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+
+  <!-- Homepage / Store Front — HIGHEST PRIORITY -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+
+  <!-- Products / Smartphones Listing -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#home</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Accessories Page -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#accessories</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Pre-Owned / Used Phones Filter -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#filter/deviceType/used</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- New Phones Filter -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#filter/deviceType/new</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+  <!-- Wishlist Page -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#wishlist</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+
+  <!-- Contact Page -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#contact</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+</urlset>

@@ -1,0 +1,28 @@
+# robots.txt — Sri Sai Mobiles
+# https://srisaimobiles.articlarity.com/robots.txt
+
+User-agent: *
+# Allow all public pages
+Allow: /
+Allow: /logo.jpg
+Allow: /manifest.json
+Allow: /sitemap.xml
+
+# Block admin panel from indexing
+Disallow: /#admin
+Disallow: /#admin/
+Disallow: /api/
+Disallow: /functions/
+
+# Block private/account pages
+Disallow: /#orders
+Disallow: /#my-orders
+Disallow: /#cart
+Disallow: /#profile
+
+# Block auth flows
+Disallow: /#login
+Disallow: /#signup
+
+# Sitemap location
+Sitemap: https://srisaimobiles.articlarity.com/sitemap.xml
