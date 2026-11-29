@@ -4,11 +4,17 @@ import { MessageCircle, X, Clock, HeartHandshake, PhoneCall, Smartphone } from '
 
 export const WhatsAppWidget: React.FC = () => {
   const { 
-    whatsAppSettings, trackWhatsAppClick, currentRoute, devices, accessories, cart, orders, currentUser 
+    whatsAppSettings, trackWhatsAppClick, currentRoute, devices, accessories, cart, orders, currentUser, comparisonList 
   } = useApp();
 
   const [isOpen, setIsOpen] = useState(false);
   const [pulseActive, setPulseActive] = useState(false);
+
+  const isCompareBarVisible =
+    comparisonList.length > 0 &&
+    currentRoute !== 'compare' &&
+    !currentRoute.startsWith('compare?') &&
+    !currentRoute.startsWith('admin');
 
   // Trigger pulse animation every 15 seconds
   useEffect(() => {
@@ -202,8 +208,13 @@ export const WhatsAppWidget: React.FC = () => {
     }
     @media (max-width: 768px) {
       .whatsapp-float-btn {
-        width: 52px;
+        width: 48px;
+        height: 48px;
         padding: 0;
+        bottom: 16px;
+      }
+      .whatsapp-float-btn.lifted-for-compare {
+        bottom: 76px;
       }
       .whatsapp-label {
         display: none !important;
@@ -211,7 +222,7 @@ export const WhatsAppWidget: React.FC = () => {
     }
   `;
 
-  const isPositionRight = whatsAppSettings.position === 'bottom-right';
+  const isPositionRight = whatsAppSettings.position !== 'bottom-left';
 
   return (
     <>
@@ -223,10 +234,10 @@ export const WhatsAppWidget: React.FC = () => {
           className="glass-card animate-slide"
           style={{
             position: 'fixed',
-            bottom: '90px',
-            right: isPositionRight ? '24px' : 'auto',
-            left: !isPositionRight ? '24px' : 'auto',
-            width: '320px',
+            bottom: isCompareBarVisible ? '134px' : '82px',
+            right: isPositionRight ? '12px' : 'auto',
+            left: !isPositionRight ? '12px' : 'auto',
+            width: 'min(calc(100vw - 24px), 320px)',
             borderRadius: '20px',
             boxShadow: 'var(--glass-shadow)',
             border: '1px solid var(--border-color)',
@@ -385,10 +396,10 @@ export const WhatsAppWidget: React.FC = () => {
       <button 
         onClick={() => setIsOpen(!isOpen)}
         aria-label="Chat with Sri Sai Mobiles on WhatsApp"
-        className={`whatsapp-float-btn ${pulseActive ? 'pulse-active' : ''}`}
+        className={`whatsapp-float-btn ${pulseActive ? 'pulse-active' : ''} ${isCompareBarVisible ? 'lifted-for-compare' : ''}`}
         style={{
-          right: isPositionRight ? '24px' : 'auto',
-          left: !isPositionRight ? '24px' : 'auto',
+          right: isPositionRight ? '16px' : 'auto',
+          left: !isPositionRight ? '16px' : 'auto',
           backgroundColor: '#25D366'
         }}
       >

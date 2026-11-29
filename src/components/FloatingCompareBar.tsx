@@ -29,12 +29,12 @@ export const FloatingCompareBar: React.FC = () => {
 
   if (compareDevices.length === 0) return null;
 
-  const isWhatsAppRight = !whatsAppSettings || whatsAppSettings.position === 'bottom-right';
+  const isWhatsAppLeft = whatsAppSettings?.position === 'bottom-left';
 
   return (
     <aside
       aria-label="Active Device Comparison Bar"
-      className={`floating-compare-bar glass animate-slide ${isWhatsAppRight ? 'wa-right' : 'wa-left'}`}
+      className={`floating-compare-bar glass ${isWhatsAppLeft ? 'wa-left' : 'wa-right'}`}
     >
       <div className="floating-compare-thumbs">
         {compareDevices.map(d => (
