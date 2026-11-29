@@ -4,7 +4,7 @@ import { checkPincodeServiceability, getEstimatedDateString, PincodeDetails } fr
 import { 
   Heart, ShoppingCart, GitCompare, ShieldCheck, Truck, 
   Tag, Play, Sparkles, ChevronRight, Check, AlertCircle, Info, MessageCircle,
-  MapPin, X
+  X
 } from 'lucide-react';
 
 interface ProductDetailPageProps {

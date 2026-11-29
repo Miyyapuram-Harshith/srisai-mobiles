@@ -33,7 +33,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  onOpenCart, onOpenLogin, onOpenAddress, onOpenCompare, onOpenSearch, onOpenCustomerOrders
+  onOpenCart, onOpenLogin, onOpenAddress, onOpenCompare, onOpenSearch, onOpenCustomerOrders: _onOpenCustomerOrders
 }) => {
   const { 
     theme, toggleTheme, currentUser, setCurrentUser, 

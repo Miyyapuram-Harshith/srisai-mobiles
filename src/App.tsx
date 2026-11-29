@@ -44,9 +44,9 @@ export const App: React.FC = () => {
     dbError,
     retryDbConnection,
     bypassDbConnection,
-    currentRoute, devices, accessories, wishlist, navigateTo, theme,
+    currentRoute, devices, accessories, wishlist, navigateTo,
     instagramPosts, instagramSettings, trackInstagramPostView, trackInstagramPostClick,
-    addToCart, toggleWishlist, storeSettings
+    addToCart, storeSettings
   } = useApp();
 
   // Modal States
@@ -613,7 +613,7 @@ export const App: React.FC = () => {
     };
 
     schemaScript.innerHTML = JSON.stringify(schemaData, null, 2);
-  }, [currentRoute, devices]);
+  }, [currentRoute, devices, storeSettings.storeName, storeSettings.storeAddress, storeSettings.storePhone]);
 
   // Filter Catalog Logic
   const filteredDevices = devices.filter(d => {
