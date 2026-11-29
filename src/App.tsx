@@ -9,10 +9,11 @@ import { AddressModal } from './components/AddressModal';
 import { CartDrawer } from './components/CartDrawer';
 import { LoginModal } from './components/LoginModal';
 import { WhatsAppWidget } from './components/WhatsAppWidget';
+import { FloatingCompareBar } from './components/FloatingCompareBar';
 
 // Code-splitting non-critical routes to optimize mobile performance and reduce main-thread execution time
 const ProductDetailPage = React.lazy(() => import('./components/ProductDetailPage').then(m => ({ default: m.ProductDetailPage })));
-const ProductCompare = React.lazy(() => import('./components/ProductCompare').then(m => ({ default: m.ProductCompare })));
+const ComparePage = React.lazy(() => import('./components/ComparePage').then(m => ({ default: m.ComparePage })));
 const CustomerOrdersPage = React.lazy(() => import('./components/CustomerOrdersPage').then(m => ({ default: m.CustomerOrdersPage })));
 const ContactPage = React.lazy(() => import('./components/ContactPage').then(m => ({ default: m.ContactPage })));
 const AdminPortal = React.lazy(() => import('./admin/AdminPortal').then(m => ({ default: m.AdminPortal })));
@@ -52,7 +53,6 @@ export const App: React.FC = () => {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isAddressOpen, setIsAddressOpen] = useState(false);
-  const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Search/Filters states
@@ -528,36 +528,40 @@ export const App: React.FC = () => {
 
   // SEO & Schema Structured Data
   useEffect(() => {
-    // 1. Update document title
-    if (currentRoute === 'home') {
-      document.title = `${storeSettings.storeName} | Buy Sell Exchange Mobiles`;
-    } else if (currentRoute === 'accessories' || currentRoute.startsWith('accessories')) {
-      document.title = `Accessories Store | ${storeSettings.storeName}`;
-    } else if (currentRoute === 'contact') {
-      document.title = `Contact Us | ${storeSettings.storeName}`;
-    } else if (currentRoute === 'wishlist') {
-      document.title = `Your Wishlist | ${storeSettings.storeName}`;
-    } else if (currentRoute === 'orders' || currentRoute === 'my-orders') {
-      document.title = `My Orders & Live Tracking | ${storeSettings.storeName}`;
-    } else if (currentRoute === 'cart') {
-      document.title = `Shopping Cart | ${storeSettings.storeName}`;
-    } else if (currentRoute.startsWith('product/')) {
-      const parts = currentRoute.split('/');
-      const id = parts[1];
-      const d = devices.find(x => x.id === id);
-      if (d) {
-        document.title = `${d.brand} ${d.modelName} (${d.variant}) | ${storeSettings.storeName}`;
-      }
-    }
+    const isCompareRoute = currentRoute === 'compare' || currentRoute.startsWith('compare?');
 
-    // 2. Set Meta Description
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
+    // 1. Update document title (ComparePage manages its own dynamic comparison SEO title/description)
+    if (!isCompareRoute) {
+      if (currentRoute === 'home') {
+        document.title = `${storeSettings.storeName} | Buy Sell Exchange Mobiles`;
+      } else if (currentRoute === 'accessories' || currentRoute.startsWith('accessories')) {
+        document.title = `Accessories Store | ${storeSettings.storeName}`;
+      } else if (currentRoute === 'contact') {
+        document.title = `Contact Us | ${storeSettings.storeName}`;
+      } else if (currentRoute === 'wishlist') {
+        document.title = `Your Wishlist | ${storeSettings.storeName}`;
+      } else if (currentRoute === 'orders' || currentRoute === 'my-orders') {
+        document.title = `My Orders & Live Tracking | ${storeSettings.storeName}`;
+      } else if (currentRoute === 'cart') {
+        document.title = `Shopping Cart | ${storeSettings.storeName}`;
+      } else if (currentRoute.startsWith('product/')) {
+        const parts = currentRoute.split('/');
+        const id = parts[1];
+        const d = devices.find(x => x.id === id);
+        if (d) {
+          document.title = `${d.brand} ${d.modelName} (${d.variant}) | ${storeSettings.storeName}`;
+        }
+      }
+
+      // 2. Set Meta Description
+      let metaDesc = document.querySelector('meta[name="description"]');
+      if (!metaDesc) {
+        metaDesc = document.createElement('meta');
+        metaDesc.setAttribute('name', 'description');
+        document.head.appendChild(metaDesc);
+      }
+      metaDesc.setAttribute('content', `Buy new mobiles, used phones, exchange devices, and accessories at ${storeSettings.storeName}. Best prices, trusted service, and premium customer experience.`);
     }
-    metaDesc.setAttribute('content', `Buy new mobiles, used phones, exchange devices, and accessories at ${storeSettings.storeName}. Best prices, trusted service, and premium customer experience.`);
 
     // 3. Inject Local Business Schema JSON-LD
     let schemaScript = document.getElementById('srisai-localbusiness-schema');
@@ -1418,6 +1422,10 @@ export const App: React.FC = () => {
       return <ContactPage />;
     }
 
+    if (currentRoute === 'compare' || currentRoute.startsWith('compare?')) {
+      return <ComparePage />;
+    }
+
     if (currentRoute === 'orders' || currentRoute === 'my-orders') {
       return <CustomerOrdersPage />;
     }
@@ -1556,7 +1564,7 @@ export const App: React.FC = () => {
           onOpenLogin={() => setIsLoginOpen(true)}
           onOpenCustomerOrders={() => navigateTo('orders')}
           onOpenAddress={() => setIsAddressOpen(true)}
-          onOpenCompare={() => setIsCompareOpen(true)}
+          onOpenCompare={() => navigateTo('compare')}
           onOpenSearch={() => setIsSearchOpen(true)}
         />
       )}
@@ -1650,13 +1658,6 @@ export const App: React.FC = () => {
         isOpen={isAddressOpen}
         onClose={() => setIsAddressOpen(false)}
       />
-
-      <React.Suspense fallback={null}>
-        <ProductCompare 
-          isOpen={isCompareOpen}
-          onClose={() => setIsCompareOpen(false)}
-        />
-      </React.Suspense>
 
       <SearchOverlay 
         isOpen={isSearchOpen}
@@ -1779,7 +1780,8 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* WhatsApp support widget (only on storefront side) */}
+      {/* Floating compare dock & WhatsApp support widget (only on storefront side) */}
+      {!isRouteAdmin && <FloatingCompareBar />}
       {!isRouteAdmin && <WhatsAppWidget />}
 
     </div>

@@ -223,11 +223,11 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Compare products"
             style={{
               background: 'none',
-              border: 'none',
+              border: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? '1.5px solid var(--primary)' : 'none',
               cursor: 'pointer',
               padding: '8px',
               borderRadius: '50%',
-              color: 'var(--text-main)',
+              color: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 'var(--primary)' : 'var(--text-main)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -236,7 +236,7 @@ export const Header: React.FC<HeaderProps> = ({
               height: '38px',
               position: 'relative'
             }}
-            title="Compare Products"
+            title="Compare Smartphones"
           >
             <GitCompare size={18} />
             {comparisonList.length > 0 && (
@@ -642,11 +642,13 @@ export const Header: React.FC<HeaderProps> = ({
                 style={{
                   display: 'flex', alignItems: 'center', gap: '12px', width: '100%',
                   padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: 'var(--text-main)', fontSize: '14px', cursor: 'pointer', textAlign: 'left'
+                  color: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 'var(--primary)' : 'var(--text-main)',
+                  fontWeight: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 700 : 500,
+                  fontSize: '14px', cursor: 'pointer', textAlign: 'left'
                 }}
               >
                 <GitCompare size={18} style={{ color: 'var(--accent)' }} />
-                <span>Compare ({comparisonList.length})</span>
+                <span>Compare Smartphones ({comparisonList.length})</span>
               </button>
 
               {/* Theme Toggle */}
@@ -796,6 +798,12 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="container" style={{ display: 'flex', gap: '20px', alignItems: 'center', whiteSpace: 'nowrap', overflowX: 'auto' }}>
           <button onClick={() => navigateTo('home')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'home' ? 700 : 500, color: currentRoute === 'home' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Mobiles Store</button>
           <button onClick={() => navigateTo('accessories')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'accessories' ? 700 : 500, color: currentRoute === 'accessories' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Accessories Store</button>
+          <button onClick={() => navigateTo('compare')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 700 : 500, color: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            <span>Compare Devices</span>
+            {comparisonList.length > 0 && (
+              <span style={{ backgroundColor: 'var(--accent)', color: '#fff', fontSize: '10px', fontWeight: 800, borderRadius: '10px', padding: '1px 6px' }}>{comparisonList.length}</span>
+            )}
+          </button>
           <button onClick={() => { navigateTo('home'); window.location.hash = '#filter?offers=exchange'; }} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: 500, color: 'var(--text-muted)', fontSize: '12px' }}>Exchange Offers</button>
           <button onClick={() => navigateTo('wishlist')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'wishlist' ? 700 : 500, color: currentRoute === 'wishlist' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Wishlist</button>
           <button onClick={() => navigateTo('orders')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 700 : 500, color: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>My Orders & Tracking</button>

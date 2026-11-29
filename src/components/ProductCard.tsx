@@ -31,7 +31,7 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
   const { 
     wishlist, toggleWishlist, comparisonList, addToCompare, 
-    removeFromCompare, addToCart, navigateTo, whatsAppSettings, trackWhatsAppClick
+    removeFromCompare, addToCart, navigateTo, whatsAppSettings, trackWhatsAppClick, showToast
   } = useApp();
 
   const isWishlisted = wishlist.includes(device.id);
@@ -44,8 +44,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
     if (e.target.checked) {
       const added = addToCompare(device.id);
       if (!added) {
-        alert('You can compare up to 4 devices at a time.');
+        showToast('You can compare up to 4 devices at a time.', 'info');
         e.target.checked = false;
+      } else {
+        showToast(`Added ${device.brand} ${device.modelName} to comparison`, 'success');
       }
     } else {
       removeFromCompare(device.id);

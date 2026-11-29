@@ -15,7 +15,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
   const { 
     devices, wishlist, toggleWishlist, comparisonList, addToCompare, 
     removeFromCompare, addToCart, navigateTo, addRecentlyViewed, 
-    recentlyViewed, incrementDeviceViews, whatsAppSettings, trackWhatsAppClick, flashSales
+    recentlyViewed, incrementDeviceViews, whatsAppSettings, trackWhatsAppClick, flashSales, showToast
   } = useApp();
 
   const device = devices.find(d => d.id === deviceId);
@@ -162,9 +162,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
   const handleCompareClick = () => {
     if (isCompared) {
       removeFromCompare(device.id);
+      showToast(`Removed ${device.modelName} from comparison`, 'info');
     } else {
       const added = addToCompare(device.id);
-      if (!added) alert('You can compare up to 4 devices.');
+      if (!added) {
+        showToast('You can compare up to 4 devices at a time.', 'info');
+      } else {
+        showToast(`Added ${device.brand} ${device.modelName} to comparison`, 'success');
+      }
     }
   };
 
@@ -969,11 +974,33 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
 
             <button
               onClick={handleCompareClick}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', cursor: 'pointer', color: isCompared ? 'var(--primary)' : 'inherit' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', cursor: 'pointer', color: isCompared ? 'var(--primary)' : 'inherit', fontWeight: isCompared ? 700 : 400 }}
             >
               <GitCompare size={16} />
               <span>{isCompared ? 'Comparing' : 'Compare Device'}</span>
             </button>
+
+            {comparisonList.length > 0 && (
+              <button
+                onClick={() => navigateTo('compare')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  background: 'rgba(59, 130, 246, 0.12)',
+                  border: '1px solid rgba(59, 130, 246, 0.28)',
+                  color: 'var(--primary)',
+                  padding: '4px 10px',
+                  borderRadius: '14px',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                <span>Open Compare Studio ({comparisonList.length})</span>
+                <ChevronRight size={13} />
+              </button>
+            )}
 
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <ShieldCheck size={16} />
