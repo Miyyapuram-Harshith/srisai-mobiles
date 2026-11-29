@@ -57,6 +57,9 @@ interface AppContextType {
   toggleWishlist: (deviceId: string) => void;
   addToCompare: (deviceId: string) => boolean;
   removeFromCompare: (deviceId: string) => void;
+  clearCompare: () => void;
+  setCompareDevices: (deviceIds: string[]) => void;
+  swapCompareDevices: (indexA: number, indexB: number) => void;
   addAddress: (addr: Omit<Address, 'id'>) => void;
   removeAddress: (id: string) => void;
   addSearchQuery: (query: string) => void;
@@ -815,6 +818,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const removeFromCompare = (deviceId: string) => {
     setComparisonList(prev => prev.filter(id => id !== deviceId));
+  };
+
+  const clearCompare = () => {
+    setComparisonList([]);
+  };
+
+  const setCompareDevices = (deviceIds: string[]) => {
+    const unique = Array.from(new Set(deviceIds)).slice(0, 4);
+    setComparisonList(unique);
+  };
+
+  const swapCompareDevices = (indexA: number, indexB: number) => {
+    setComparisonList(prev => {
+      if (indexA < 0 || indexB < 0 || indexA >= prev.length || indexB >= prev.length) return prev;
+      const next = [...prev];
+      const temp = next[indexA];
+      next[indexA] = next[indexB];
+      next[indexB] = temp;
+      return next;
+    });
   };
 
   // Address operations (write to addresses table via API)
@@ -1693,7 +1716,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cart, wishlist, comparisonList, orders, notifications,
       searchHistory, recentlyViewed, currentRoute, navigateTo,
       addToCart, updateCartQty, removeFromCart, clearCart,
-      toggleWishlist, addToCompare, removeFromCompare,
+      toggleWishlist, addToCompare, removeFromCompare, clearCompare, setCompareDevices, swapCompareDevices,
       addAddress, removeAddress, addSearchQuery, clearSearchHistory,
       addRecentlyViewed, createOrder,
       
