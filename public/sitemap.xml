@@ -22,7 +22,15 @@
   <!-- Products / Smartphones Listing -->
   <url>
     <loc>https://srisaimobiles.articlarity.com/#home</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Dedicated Smartphone Comparison Studio -->
+  <url>
+    <loc>https://srisaimobiles.articlarity.com/#compare</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
