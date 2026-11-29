@@ -140,6 +140,41 @@ export const getDeviceConditionLabel = (device: Device): string => {
   }
 };
 
+/** Ultra-concise condition tag for tight mobile comparison headers. */
+export const getShortConditionLabel = (device: Device): string => {
+  switch (device.deviceType) {
+    case 'brand_new':
+      return 'Brand New';
+    case 'open_box':
+      return 'Open Box';
+    case 'refurbished':
+      return 'Refurbished';
+    case 'demo_unit':
+      return 'Demo Unit';
+    case 'used':
+    default:
+      return device.deviceConditionGrade
+        ? `Used · ${device.deviceConditionGrade.replace('_plus', '+')}`
+        : 'Pre-Owned';
+  }
+};
+
+/** Split combined camera summary into concise Rear and Front strings. */
+export const splitCameraOverview = (
+  cameras?: string | null,
+  specCamera?: string | null
+): { rear: string; front: string } => {
+  const source = (cameras || specCamera || '').trim();
+  if (!source) return { rear: '—', front: '—' };
+  const parts = source.split('|').map(s => s.trim());
+  const rear = parts[0] || '—';
+  const rawFront = parts[1] ? parts[1].replace(/^front:\s*/i, '').replace(/\s*front$/i, '').trim() : '';
+  return {
+    rear,
+    front: rawFront || '—',
+  };
+};
+
 /** Parse all measurable metrics and deterministic pillar scores (0-100) from verified device data. */
 export const analyzeDeviceMetrics = (
   device: Device,
@@ -320,40 +355,40 @@ export const generateDeviceTakeaways = (
   const maxOtherPrice = Math.max(...others.map(o => o.effectivePrice));
   if (m.effectivePrice < maxOtherPrice) {
     const savings = maxOtherPrice - m.effectivePrice;
-    reasons.push(`Saves up to ₹${savings.toLocaleString('en-IN')} upfront`);
+    reasons.push(`Save ₹${savings.toLocaleString('en-IN')}`);
   }
 
   if (m.ramGb > Math.max(...others.map(o => o.ramGb))) {
-    reasons.push(`Most RAM (${m.ramGb}GB) for heavier multitasking`);
+    reasons.push(`${m.ramGb}GB RAM`);
   }
 
   if (m.storageGb > Math.max(...others.map(o => o.storageGb))) {
     const label = m.storageGb >= 1024 ? `${(m.storageGb / 1024).toFixed(0)}TB` : `${m.storageGb}GB`;
-    reasons.push(`Largest internal storage (${label})`);
+    reasons.push(`${label} Storage`);
   }
 
   if (m.batteryMah > Math.max(...others.map(o => o.batteryMah)) && m.batteryMah > 0) {
-    reasons.push(`Largest battery capacity (${m.batteryMah} mAh)`);
+    reasons.push(`${m.batteryMah} mAh Battery`);
   }
 
   if (m.chargingWatts > Math.max(...others.map(o => o.chargingWatts)) && m.chargingWatts > 0) {
-    reasons.push(`Fastest wired charging (${m.chargingWatts}W)`);
+    reasons.push(`${m.chargingWatts}W Charging`);
   }
 
   if (m.mainCameraMp > Math.max(...others.map(o => o.mainCameraMp)) && m.mainCameraMp > 0) {
-    reasons.push(`Highest megapixel main sensor (${m.mainCameraMp}MP)`);
+    reasons.push(`${m.mainCameraMp}MP Main Cam`);
   }
 
   const validOtherWeights = others.map(o => o.weightGrams).filter(w => w > 0);
   if (m.weightGrams > 0 && validOtherWeights.length > 0 && m.weightGrams < Math.min(...validOtherWeights)) {
-    reasons.push(`Lightest in hand (${m.weightGrams}g)`);
+    reasons.push(`${m.weightGrams}g Lightest`);
   }
 
   if (m.hasActiveFlashDeal) {
-    reasons.push(`Active Flash Deal (${m.flashDiscountPercent}% OFF)`);
+    reasons.push(`${m.flashDiscountPercent}% Flash Deal`);
   }
 
-  return reasons.slice(0, 4);
+  return reasons.slice(0, 3);
 };
 
 /** Helper to check if a row's display values actually differ across compared devices. */
