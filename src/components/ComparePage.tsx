@@ -64,6 +64,8 @@ export const ComparePage: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<string>('overview');
   const [showToolsPanel, setShowToolsPanel] = useState(false);
   const [showFaqSection, setShowFaqSection] = useState(false);
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
+  const [expandedPillar, setExpandedPillar] = useState<string | null>(null);
 
   // Financing & Exchange Simulator
   const [emiTenure, setEmiTenure] = useState<3 | 6 | 9 | 12>(12);
@@ -440,24 +442,26 @@ export const ComparePage: React.FC = () => {
   const handleWhatsAppCompareInquiry = (d: Device) => {
     trackWhatsAppClick('product', d.id);
     const m = metricsMap[d.id];
+    const col = selectedColors[d.id] || d.colors?.[0] || 'Default';
     const countryCode = whatsAppSettings?.countryCode || '91';
     const number = whatsAppSettings?.salesNumber || storeSettings.whatsappNumber || '8688303048';
     const comparedNames = compareDevices.map(x => `${x.brand} ${x.modelName}`).join(' vs ');
-    const msg = `Hi ${storeSettings.storeName}! Comparing ${comparedNames}. Interested in *${d.brand} ${d.modelName} (${d.variant})* at ₹${(m?.effectivePrice || d.offerPrice).toLocaleString('en-IN')}. Is it in stock?`;
+    const msg = `Hi ${storeSettings.storeName}! Comparing ${comparedNames}. Interested in *${d.brand} ${d.modelName} (${d.variant}, ${col})* at ₹${(m?.effectivePrice || d.offerPrice).toLocaleString('en-IN')}. Is it in stock?`;
     window.open(`https://api.whatsapp.com/send?phone=${countryCode}${number}&text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   const handleBuyDevice = (d: Device) => {
     if (d.stockCount === 0) return;
-    addToCart(d.id, d.colors?.[0] || 'Default');
+    const col = selectedColors[d.id] || d.colors?.[0] || 'Default';
+    addToCart(d.id, col);
     navigateTo('cart');
   };
 
   const handleAddCart = (d: Device) => {
     if (d.stockCount === 0) return;
-    const col = d.colors?.[0] || 'Default';
+    const col = selectedColors[d.id] || d.colors?.[0] || 'Default';
     addToCart(d.id, col);
-    showToast(`${d.modelName} added to cart`, 'success');
+    showToast(`${d.modelName} (${col}) added to cart`, 'success');
   };
 
   const handlePincodeInput = (val: string) => {
@@ -950,6 +954,23 @@ export const ComparePage: React.FC = () => {
                 <span>EMI / Pincode</span>
               </button>
 
+              {specCategories.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allCollapsed = specCategories.every(c => collapsedSections[c.id]);
+                    const next: Record<string, boolean> = {};
+                    specCategories.forEach(c => {
+                      next[c.id] = !allCollapsed;
+                    });
+                    setCollapsedSections(next);
+                  }}
+                  className="compare-toggle-pill btn-compact desktop-only-flex"
+                >
+                  <span>{specCategories.every(c => collapsedSections[c.id]) ? 'Expand All' : 'Collapse All'}</span>
+                </button>
+              )}
+
               {compareDevices.length > 2 && (
                 <div className="mobile-only-flex compare-mode-switch" role="group" aria-label="Mobile layout mode">
                   <button
@@ -1265,6 +1286,27 @@ export const ComparePage: React.FC = () => {
                     </span>
                   </div>
 
+                  {d.colors && d.colors.length > 0 && (
+                    <div className="compare-card-color-pick" role="radiogroup" aria-label={`Select color for ${d.modelName}`}>
+                      {d.colors.map(col => {
+                        const isActiveColor = (selectedColors[d.id] || d.colors[0]) === col;
+                        return (
+                          <button
+                            key={col}
+                            type="button"
+                            role="radio"
+                            aria-checked={isActiveColor}
+                            onClick={() => setSelectedColors(prev => ({ ...prev, [d.id]: col }))}
+                            className={`compare-color-pill-btn btn-compact ${isActiveColor ? 'active' : ''}`}
+                            title={col}
+                          >
+                            {col}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <div className="compare-card-cta-row">
                     <button
                       type="button"
@@ -1335,21 +1377,63 @@ export const ComparePage: React.FC = () => {
                 </div>
               )}
 
-              {/* Unified 5-Metric Compact Bar Card */}
+              {/* Unified 5-Metric Compact Bar Card (Tap any metric for detail drivers) */}
               <div className="compare-pillars-unified">
                 {[
-                  { key: 'performance', label: 'Performance', color: '#3b82f6' },
-                  { key: 'display', label: 'Display', color: '#06b6d4' },
-                  { key: 'camera', label: 'Camera', color: '#f59e0b' },
-                  { key: 'battery', label: 'Battery', color: '#10b981' },
-                  { key: 'value', label: 'Value', color: '#8b5cf6' },
+                  {
+                    key: 'performance',
+                    label: 'Performance',
+                    color: '#3b82f6',
+                    detail: (d: Device) => `${d.ram} · ${d.storage} · ${(d.processor || '').split(' ')[0] || 'CPU'}`,
+                  },
+                  {
+                    key: 'display',
+                    label: 'Display',
+                    color: '#06b6d4',
+                    detail: (d: Device, m: ParsedDeviceMetrics) => `${m.refreshRateHz}Hz · ${(d.display || '').split(',')[0] || 'Panel'}`,
+                  },
+                  {
+                    key: 'camera',
+                    label: 'Camera',
+                    color: '#f59e0b',
+                    detail: (_d: Device, m: ParsedDeviceMetrics) => `${m.mainCameraMp > 0 ? `${m.mainCameraMp}MP Main` : 'Multi-Cam'}${m.frontCameraMp > 0 ? ` · ${m.frontCameraMp}MP Front` : ''}`,
+                  },
+                  {
+                    key: 'battery',
+                    label: 'Battery',
+                    color: '#10b981',
+                    detail: (_d: Device, m: ParsedDeviceMetrics) => `${m.batteryMah > 0 ? `${m.batteryMah}mAh` : 'Li-Ion'}${m.chargingWatts > 0 ? ` · ${m.chargingWatts}W` : ''}`,
+                  },
+                  {
+                    key: 'value',
+                    label: 'Value',
+                    color: '#8b5cf6',
+                    detail: (_d: Device, m: ParsedDeviceMetrics) => `₹${m.effectivePrice.toLocaleString('en-IN')}${m.discountPercent > 0 ? ` (${m.discountPercent}% OFF)` : ''}`,
+                  },
                 ].map(pillar => {
                   const maxScore = Math.max(
                     ...compareDevices.map(d => metricsMap[d.id].scores[pillar.key as keyof ParsedDeviceMetrics['scores']])
                   );
+                  const isExpanded = expandedPillar === pillar.key;
                   return (
-                    <div key={pillar.key} className="compare-pillar-row">
-                      <div className="compare-pillar-label">{pillar.label}</div>
+                    <div
+                      key={pillar.key}
+                      className={`compare-pillar-row ${isExpanded ? 'is-expanded' : ''}`}
+                      onClick={() => setExpandedPillar(isExpanded ? null : pillar.key)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setExpandedPillar(isExpanded ? null : pillar.key);
+                        }
+                      }}
+                      title="Tap to see metric breakdown"
+                    >
+                      <div className="compare-pillar-head-row">
+                        <span className="compare-pillar-label">{pillar.label}</span>
+                        <span className="compare-pillar-tap-hint">{isExpanded ? '−' : '+'}</span>
+                      </div>
                       <div className="compare-pillar-bars">
                         {compareDevices.map(d => {
                           const score = metricsMap[d.id].scores[pillar.key as keyof ParsedDeviceMetrics['scores']];
@@ -1368,6 +1452,11 @@ export const ComparePage: React.FC = () => {
                                   style={{ width: `${score}%`, backgroundColor: pillar.color, opacity: isTop ? 1 : 0.4 }}
                                 />
                               </div>
+                              {isExpanded && (
+                                <div className="compare-pillar-detail-note">
+                                  {pillar.detail(d, metricsMap[d.id])}
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1401,15 +1490,25 @@ export const ComparePage: React.FC = () => {
 
           {/* STICKY COLUMN HEADER BAR ON MOBILE SPLIT VIEW (Eliminates repetitive labels inside rows) */}
           {mobileViewMode === 'split' && mobilePairDevices.length > 0 && (
-            <div className={`mobile-only-block compare-mobile-sticky-head glass ${mobilePairDevices.length === 1 ? 'cols-1' : 'cols-2'}`}>
-              {mobilePairDevices.map(d => (
-                <div key={d.id} className="compare-mobile-sticky-col">
-                  <span className="compare-mobile-sticky-name">{d.modelName}</span>
-                  <span className="compare-mobile-sticky-price">
-                    ₹{metricsMap[d.id].effectivePrice.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              ))}
+            <div className={`mobile-only-block compare-mobile-sticky-head ${mobilePairDevices.length === 1 ? 'cols-1' : 'cols-2'}`}>
+              {mobilePairDevices.map(d => {
+                const isBest = rowWinners.overall === d.id && highlightWinners;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    className="compare-mobile-sticky-col btn-compact"
+                  >
+                    <span className="compare-mobile-sticky-name">
+                      {isBest ? '🏆 ' : ''}{d.modelName}
+                    </span>
+                    <span className="compare-mobile-sticky-price">
+                      ₹{metricsMap[d.id].effectivePrice.toLocaleString('en-IN')}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
