@@ -2,17 +2,76 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Banner } from '../types';
 import { api } from '../lib/api-client';
-import { Plus, Trash, X, Calendar, Sliders, Play, Save, GripVertical } from 'lucide-react';
+import {
+  Plus, Trash, GripVertical, ChevronUp, ChevronDown,
+  Copy, Edit3, Power, Clock, ExternalLink, Image as ImageIcon
+} from 'lucide-react';
+import { BannerEditorModal } from './BannerEditorModal';
+
+type BannerFilterStatus = 'all' | 'active' | 'scheduled' | 'expired' | 'disabled';
+
+const normalizeBannerForDiff = (b: Banner, index: number) => ({
+  id: b.id,
+  title: b.title || '',
+  subtitle: b.subtitle || '',
+  image_url: b.image_url || '',
+  redirect_link: b.redirect_link || '',
+  start_date: b.start_date || '',
+  end_date: b.end_date || '',
+  slideshow_timer: Number(b.slideshow_timer || 5),
+  active: Boolean(b.active),
+  priority: index + 1,
+});
+
+const getBannerStatus = (b: Banner): { key: Exclude<BannerFilterStatus, 'all'>; text: string; color: string; bg: string } => {
+  if (!b.active) {
+    return {
+      key: 'disabled',
+      text: 'Paused',
+      color: 'var(--text-muted)',
+      bg: 'rgba(148, 163, 184, 0.14)',
+    };
+  }
+  const now = Date.now();
+  const start = b.start_date ? new Date(b.start_date).getTime() : 0;
+  const end = b.end_date ? new Date(b.end_date).getTime() : Infinity;
+
+  if (!isNaN(start) && now < start) {
+    return {
+      key: 'scheduled',
+      text: 'Scheduled',
+      color: 'var(--warning)',
+      bg: 'rgba(249, 115, 22, 0.14)',
+    };
+  }
+  if (!isNaN(end) && now > end) {
+    return {
+      key: 'expired',
+      text: 'Expired',
+      color: 'var(--error)',
+      bg: 'rgba(239, 68, 68, 0.14)',
+    };
+  }
+  return {
+    key: 'active',
+    text: 'Active',
+    color: 'var(--success)',
+    bg: 'rgba(16, 185, 129, 0.14)',
+  };
+};
 
 export const BannerManager: React.FC = () => {
-  const { banners, showToast, registerUnsavedChanges, refetchBanners } = useApp();
+  const { banners, devices, showToast, registerUnsavedChanges, refetchBanners } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
+  const [statusFilter, setStatusFilter] = useState<BannerFilterStatus>('all');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  // Buffer and Edit states
+  // Buffer & Edit states
   const [localBanners, setLocalBanners] = useState<Banner[]>([]);
   const [deletedBannerIds, setDeletedBannerIds] = useState<string[]>([]);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'unsaved' | 'saving' | 'saved' | 'error'>('idle');
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
   // Sync with context banners on initial load or successful save
   useEffect(() => {
@@ -22,16 +81,16 @@ export const BannerManager: React.FC = () => {
     }
   }, [banners, saveStatus]);
 
-  // Check for unsaved changes
+  // Detect any local diff including title, image, schedule, timer, link, order, and active state
   useEffect(() => {
-    // Normalize order and properties for comparison
-    const normLocal = localBanners.map((b, idx) => ({ id: b.id, title: b.title, url: b.image_url, active: b.active, priority: idx + 1 }));
-    const normContext = banners.map((b, idx) => ({ id: b.id, title: b.title, url: b.image_url, active: b.active, priority: idx + 1 }));
-    
-    const hasDiff = JSON.stringify(normLocal) !== JSON.stringify(normContext) 
-      || localBanners.some((b, idx) => b.priority !== idx + 1)
-      || deletedBannerIds.length > 0;
-      
+    const normLocal = localBanners.map((b, idx) => normalizeBannerForDiff(b, idx));
+    const normContext = banners.map((b, idx) => normalizeBannerForDiff(b, idx));
+
+    const hasDiff =
+      JSON.stringify(normLocal) !== JSON.stringify(normContext) ||
+      localBanners.some((b, idx) => b.priority !== idx + 1) ||
+      deletedBannerIds.length > 0;
+
     if (hasDiff) {
       setSaveStatus('unsaved');
       registerUnsavedChanges('banners', true);
@@ -39,137 +98,108 @@ export const BannerManager: React.FC = () => {
       setSaveStatus('idle');
       registerUnsavedChanges('banners', false);
     }
-  }, [localBanners, deletedBannerIds, banners]);
+  }, [localBanners, deletedBannerIds, banners, registerUnsavedChanges]);
 
-  // Unmount protection
+  // Clear unsaved warning lock on unmount
   useEffect(() => {
     return () => {
       registerUnsavedChanges('banners', false);
     };
-  }, []);
-
-  // Form States
-  const [title, setTitle] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [redirectLink, setRedirectLink] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [slideshowTimer, setSlideshowTimer] = useState(5);
-  const [enabled, setEnabled] = useState(true);
-
-  // Drag and Drop States
-  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  }, [registerUnsavedChanges]);
 
   const openAddModal = () => {
     setEditingBanner(null);
-    setTitle('');
-    setImageUrl('');
-    setRedirectLink('#home');
-    
-    // Default dates: today to +14 days
-    const today = new Date();
-    const future = new Date();
-    future.setDate(today.getDate() + 14);
-    
-    setStartDate(today.toISOString().split('T')[0] + 'T00:00');
-    setEndDate(future.toISOString().split('T')[0] + 'T23:59');
-    setSlideshowTimer(5);
-    setEnabled(true);
     setIsModalOpen(true);
   };
 
   const openEditModal = (b: Banner) => {
     setEditingBanner(b);
-    setTitle(b.title);
-    setImageUrl(b.image_url);
-    setRedirectLink(b.redirect_link);
-    
-    setStartDate(b.start_date ? new Date(b.start_date).toISOString().substring(0, 16) : '');
-    setEndDate(b.end_date ? new Date(b.end_date).toISOString().substring(0, 16) : '');
-    setSlideshowTimer(b.slideshow_timer);
-    setEnabled(b.active);
     setIsModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !imageUrl || !startDate || !endDate) {
-      alert('Please fill out all required banner fields.');
-      return;
-    }
-
-    const updatedBanner: Banner = {
-      id: editingBanner?.id || `banner-temp-${Date.now()}`,
-      image_url: imageUrl,
-      title,
-      subtitle: title,
-      redirect_link: redirectLink,
-      start_date: new Date(startDate).toISOString(),
-      end_date: new Date(endDate).toISOString(),
-      slideshow_timer: Number(slideshowTimer),
-      active: enabled,
-      priority: editingBanner?.priority || localBanners.length + 1
-    };
-
+  const handleModalSave = (savedBanner: Banner) => {
     if (editingBanner) {
-      setLocalBanners(prev => prev.map(b => b.id === editingBanner.id ? updatedBanner : b));
+      setLocalBanners(prev => prev.map(b => (b.id === editingBanner.id ? savedBanner : b)));
+      showToast('Banner slide updated locally. Click "Save Changes" to publish.', 'info');
     } else {
-      setLocalBanners(prev => [...prev, updatedBanner]);
+      setLocalBanners(prev => [...prev, savedBanner].map((b, idx) => ({ ...b, priority: idx + 1 })));
+      showToast('Banner slide added locally. Click "Save Changes" to publish.', 'info');
     }
-
     setIsModalOpen(false);
   };
 
   const handleDiscard = () => {
     setLocalBanners(banners);
     setDeletedBannerIds([]);
+    setConfirmDeleteId(null);
     setSaveStatus('idle');
     registerUnsavedChanges('banners', false);
-    showToast("Changes discarded", "info");
+    showToast('Changes discarded', 'info');
   };
 
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
-      // 1. Delete removed banners
       for (const id of deletedBannerIds) {
         await api.delete(`/api/banners/${encodeURIComponent(id)}`);
       }
-      
-      // 2. Save/insert/update local banners
-      for (const b of localBanners) {
+
+      for (const [index, b] of localBanners.entries()) {
         const dbBanner = {
           title: b.title,
           subtitle: b.subtitle || b.title,
           image_url: b.image_url,
           active: b.active,
-          priority: b.priority,
+          priority: index + 1,
           redirect_link: b.redirect_link,
           start_date: b.start_date,
           end_date: b.end_date,
-          slideshow_timer: b.slideshow_timer
+          slideshow_timer: b.slideshow_timer,
         };
-        
+
         if (b.id.startsWith('banner-temp-')) {
           await api.post('/api/banners', dbBanner);
         } else {
           await api.put(`/api/banners/${encodeURIComponent(b.id)}`, dbBanner);
         }
       }
-      
+
       await refetchBanners();
       setSaveStatus('saved');
       registerUnsavedChanges('banners', false);
-      showToast("Banners saved successfully!", "success");
+      showToast('Banners saved successfully!', 'success');
       setTimeout(() => setSaveStatus('idle'), 3000);
     } catch (err: any) {
-      console.error("Failed to save banners:", err);
+      console.error('Failed to save banners:', err);
       setSaveStatus('error');
-      showToast("Failed to save banners: " + err.message, "error");
+      showToast('Failed to save banners: ' + (err?.message || 'Unknown error'), 'error');
     }
   };
 
-  // HTML5 Drag and Drop Handlers
+  const handleMove = (fromIndex: number, direction: -1 | 1) => {
+    const toIndex = fromIndex + direction;
+    if (toIndex < 0 || toIndex >= localBanners.length) return;
+    const list = [...localBanners];
+    const [moved] = list.splice(fromIndex, 1);
+    list.splice(toIndex, 0, moved);
+    setLocalBanners(list.map((b, idx) => ({ ...b, priority: idx + 1 })));
+  };
+
+  const handleDuplicate = (b: Banner) => {
+    const clone: Banner = {
+      ...b,
+      id: `banner-temp-${Date.now()}`,
+      title: `${b.title} (Copy)`,
+      priority: localBanners.length + 1,
+    };
+    setLocalBanners(prev => [...prev, clone].map((item, idx) => ({ ...item, priority: idx + 1 })));
+    showToast('Banner duplicated', 'info');
+  };
+
+  const handleToggleActive = (id: string) => {
+    setLocalBanners(prev => prev.map(b => (b.id === id ? { ...b, active: !b.active } : b)));
+  };
+
   const handleDragStart = (e: React.DragEvent, index: number) => {
     setDraggedIndex(index);
     e.dataTransfer.effectAllowed = 'move';
@@ -178,16 +208,13 @@ export const BannerManager: React.FC = () => {
   const handleDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
     if (draggedIndex === null || draggedIndex === index) return;
-    
+
     const list = [...localBanners];
-    const item = list[draggedIndex];
-    list.splice(draggedIndex, 1);
+    const [item] = list.splice(draggedIndex, 1);
     list.splice(index, 0, item);
-    
-    const updatedList = list.map((b, idx) => ({ ...b, priority: idx + 1 }));
-    
+
     setDraggedIndex(index);
-    setLocalBanners(updatedList);
+    setLocalBanners(list.map((b, idx) => ({ ...b, priority: idx + 1 })));
   };
 
   const handleDragEnd = () => {
@@ -195,93 +222,107 @@ export const BannerManager: React.FC = () => {
   };
 
   const handleDelete = (id: string) => {
-    if (window.confirm("Are you sure you want to delete this banner slide?")) {
-      setLocalBanners(prev => prev.filter(b => b.id !== id));
-      if (!id.startsWith('banner-temp-')) {
-        setDeletedBannerIds(prev => [...prev, id]);
-      }
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      setTimeout(() => {
+        setConfirmDeleteId(prev => (prev === id ? null : prev));
+      }, 3500);
+      return;
     }
+
+    setConfirmDeleteId(null);
+    setLocalBanners(prev =>
+      prev.filter(b => b.id !== id).map((b, idx) => ({ ...b, priority: idx + 1 }))
+    );
+    if (!id.startsWith('banner-temp-')) {
+      setDeletedBannerIds(prev => [...prev, id]);
+    }
+    showToast('Slide removed. Save changes to finalize.', 'info');
   };
 
-  const getStatusText = (b: Banner): { text: string; color: string } => {
-    if (!b.active) return { text: 'Disabled', color: 'var(--text-muted)' };
-    const now = Date.now();
-    const start = b.start_date ? new Date(b.start_date).getTime() : 0;
-    const end = b.end_date ? new Date(b.end_date).getTime() : Infinity;
+  const filteredBanners = localBanners
+    .map((banner, actualIndex) => ({ banner, actualIndex, status: getBannerStatus(banner) }))
+    .filter(item => statusFilter === 'all' || item.status.key === statusFilter);
 
-    if (now < start) return { text: 'Scheduled', color: 'var(--warning)' };
-    if (now > end) return { text: 'Expired', color: 'var(--error)' };
-    return { text: 'Active', color: 'var(--success)' };
+  const counts = {
+    all: localBanners.length,
+    active: localBanners.filter(b => getBannerStatus(b).key === 'active').length,
+    scheduled: localBanners.filter(b => getBannerStatus(b).key === 'scheduled').length,
+    expired: localBanners.filter(b => getBannerStatus(b).key === 'expired').length,
+    disabled: localBanners.filter(b => getBannerStatus(b).key === 'disabled').length,
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      
+    <div className="banner-mgr-root">
       {/* Top Controls */}
-      <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="banner-mgr-top">
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: 800 }}>Hero Carousel Banners</h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Configure advertising slides. Use drag handles to rearrange slide order.</p>
+          <h2 className="banner-mgr-heading">Hero Carousel Banners</h2>
+          <p className="banner-mgr-subheading">
+            Upload, crop, preview, schedule, and reorder homepage promotional slides.
+          </p>
         </div>
 
-        <button 
+        <button
+          type="button"
           onClick={openAddModal}
-          className="premium-btn btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '12px' }}
+          className="premium-btn btn-primary banner-mgr-add-btn"
         >
           <Plus size={16} />
-          <span>Upload Banner</span>
+          <span>Add Banner Slide</span>
         </button>
       </div>
 
+      {/* Status Filter Tabs */}
+      {localBanners.length > 0 && (
+        <div className="banner-mgr-filter-row" role="tablist" aria-label="Filter banners by status">
+          {([
+            { key: 'all', label: `All (${counts.all})` },
+            { key: 'active', label: `Active (${counts.active})` },
+            { key: 'scheduled', label: `Scheduled (${counts.scheduled})` },
+            { key: 'expired', label: `Expired (${counts.expired})` },
+            { key: 'disabled', label: `Paused (${counts.disabled})` },
+          ] as { key: BannerFilterStatus; label: string }[]).map(tab => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === tab.key}
+              onClick={() => setStatusFilter(tab.key)}
+              className={`banner-mgr-filter-pill btn-compact${statusFilter === tab.key ? ' is-active' : ''}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Floating Save Changes Bar */}
       {saveStatus !== 'idle' && (
-        <div style={{
-          position: 'sticky',
-          top: '10px',
-          zIndex: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '14px 24px',
-          borderRadius: '16px',
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          border: '1px solid var(--border-color)',
-          backdropFilter: 'blur(12px)',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4)',
-          marginBottom: '10px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              backgroundColor: saveStatus === 'unsaved' ? '#f59e0b' : (saveStatus === 'saving' ? '#3b82f6' : (saveStatus === 'saved' ? '#10b981' : '#ef4444')),
-              boxShadow: `0 0 10px ${saveStatus === 'unsaved' ? '#f59e0b' : (saveStatus === 'saving' ? '#3b82f6' : (saveStatus === 'saved' ? '#10b981' : '#ef4444'))}`
-            }} />
-            <span style={{ fontSize: '13px', fontWeight: 600 }}>
-              {saveStatus === 'unsaved' && "You have unsaved changes"}
-              {saveStatus === 'saving' && "Saving changes to Supabase..."}
-              {saveStatus === 'saved' && "Changes saved successfully!"}
-              {saveStatus === 'error' && "Failed to save changes. Please check RLS permissions."}
+        <div className="banner-save-bar glass">
+          <div className="banner-save-status">
+            <span className={`banner-save-dot state-${saveStatus}`} />
+            <span>
+              {saveStatus === 'unsaved' && 'You have unsaved banner changes'}
+              {saveStatus === 'saving' && 'Saving banner updates...'}
+              {saveStatus === 'saved' && 'Banners published successfully!'}
+              {saveStatus === 'error' && 'Save failed. Please retry.'}
             </span>
           </div>
-          
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button 
+
+          <div className="banner-save-actions">
+            <button
               type="button"
               onClick={handleDiscard}
-              className="premium-btn btn-secondary"
-              style={{ padding: '8px 16px', borderRadius: '10px', fontSize: '12px' }}
+              className="premium-btn btn-secondary btn-compact"
               disabled={saveStatus === 'saving'}
             >
-              Discard Changes
+              Discard
             </button>
-            <button 
+            <button
               type="button"
               onClick={handleSaveChanges}
-              className="premium-btn btn-primary"
-              style={{ padding: '8px 20px', borderRadius: '10px', fontSize: '12px', minWidth: '120px' }}
+              className="premium-btn btn-primary btn-compact"
               disabled={saveStatus !== 'unsaved'}
             >
               {saveStatus === 'saving' ? 'Saving...' : 'Save Changes'}
@@ -290,179 +331,156 @@ export const BannerManager: React.FC = () => {
         </div>
       )}
 
-      {/* List Layout with Drag and Drop */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {localBanners.map((b, index) => {
-          const status = getStatusText(b);
-          return (
+      {/* Responsive Banner Slide List */}
+      {filteredBanners.length === 0 ? (
+        <div className="glass-card banner-mgr-empty">
+          <ImageIcon size={36} strokeWidth={1.3} style={{ color: 'var(--text-muted)' }} />
+          <h3>No banner slides {statusFilter !== 'all' ? `in "${statusFilter}"` : 'configured'}</h3>
+          <p>Create a carousel banner with image upload, cropping, and mobile preview.</p>
+          {statusFilter === 'all' && (
+            <button type="button" onClick={openAddModal} className="premium-btn btn-primary btn-compact">
+              <Plus size={15} /> Create First Banner
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="banner-mgr-list">
+          {filteredBanners.map(({ banner: b, actualIndex, status }) => (
             <div
               key={b.id}
-              draggable
-              onDragStart={(e) => handleDragStart(e, index)}
-              onDragOver={(e) => handleDragOver(e, index)}
+              draggable={statusFilter === 'all'}
+              onDragStart={(e) => statusFilter === 'all' && handleDragStart(e, actualIndex)}
+              onDragOver={(e) => statusFilter === 'all' && handleDragOver(e, actualIndex)}
               onDragEnd={handleDragEnd}
-              className="glass-card"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '16px',
-                padding: '12px 20px',
-                borderRadius: '14px',
-                border: draggedIndex === index ? '2px dashed var(--primary)' : '1px solid var(--border-color)',
-                cursor: 'move',
-                backgroundColor: draggedIndex === index ? 'rgba(59, 130, 246, 0.05)' : 'var(--bg-surface)'
-              }}
+              className={`glass-card banner-mgr-card${draggedIndex === actualIndex ? ' is-dragging' : ''}`}
             >
-              {/* Grip Handle */}
-              <div style={{ color: 'var(--text-muted)' }}>
-                <GripVertical size={18} />
+              {/* Drag Grip & Priority + Thumbnail */}
+              <div className="banner-mgr-card-media">
+                <div className="banner-mgr-order-controls">
+                  {statusFilter === 'all' && (
+                    <span className="banner-mgr-grip" title="Drag to reorder">
+                      <GripVertical size={17} />
+                    </span>
+                  )}
+                  <span className="banner-mgr-priority">#{actualIndex + 1}</span>
+                </div>
+
+                <div className="banner-mgr-thumb-wrap" onClick={() => openEditModal(b)}>
+                  <img
+                    src={b.image_url}
+                    alt={b.title}
+                    className="banner-mgr-thumb"
+                  />
+                </div>
               </div>
 
-              {/* Order index */}
-              <div style={{
-                fontSize: '14px',
-                fontWeight: 'bold',
-                color: 'var(--text-muted)',
-                width: '24px'
-              }}>
-                #{b.priority}
+              {/* Slide Metadata */}
+              <div className="banner-mgr-card-info" onClick={() => openEditModal(b)}>
+                <div className="banner-mgr-title-row">
+                  <strong>{b.title}</strong>
+                  <span
+                    className="banner-mgr-status-badge"
+                    style={{ color: status.color, backgroundColor: status.bg }}
+                  >
+                    {status.text}
+                  </span>
+                </div>
+
+                <div className="banner-mgr-meta-row">
+                  <span>
+                    <ExternalLink size={11} /> {b.redirect_link || '#home'}
+                  </span>
+                  <span>
+                    <Clock size={11} /> {b.slideshow_timer}s
+                  </span>
+                  {b.end_date && (
+                    <span>
+                      Ends {new Date(b.end_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Image Preview */}
-              <img 
-                src={b.image_url} 
-                alt={b.title} 
-                style={{
-                  width: '90px',
-                  height: '50px',
-                  objectFit: 'cover',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-color)'
-                }}
-              />
+              {/* Action Controls (touch-friendly for mobile + desktop) */}
+              <div className="banner-mgr-card-actions">
+                <div className="banner-mgr-move-btns">
+                  <button
+                    type="button"
+                    onClick={() => handleMove(actualIndex, -1)}
+                    disabled={actualIndex === 0}
+                    className="banner-mgr-icon-btn btn-compact"
+                    aria-label="Move slide up"
+                    title="Move up"
+                  >
+                    <ChevronUp size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleMove(actualIndex, 1)}
+                    disabled={actualIndex === localBanners.length - 1}
+                    className="banner-mgr-icon-btn btn-compact"
+                    aria-label="Move slide down"
+                    title="Move down"
+                  >
+                    <ChevronDown size={15} />
+                  </button>
+                </div>
 
-              {/* Description Details */}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontSize: '14px', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.title}</strong>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  Redirect Link: {b.redirect_link} • Display Timer: {b.slideshow_timer}s
-                </span>
-              </div>
-
-              {/* Status Badge */}
-              <div style={{ fontSize: '12px', fontWeight: 700, color: status.color, minWidth: '80px', textAlign: 'center' }}>
-                {status.text}
-              </div>
-
-              {/* Action Operations */}
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button 
-                  onClick={() => openEditModal(b)}
-                  className="premium-btn btn-secondary"
-                  style={{ padding: '6px 12px', borderRadius: '6px', fontSize: '12px' }}
+                <button
+                  type="button"
+                  onClick={() => handleToggleActive(b.id)}
+                  className={`banner-mgr-icon-btn btn-compact${b.active ? ' is-on' : ''}`}
+                  aria-label={b.active ? 'Pause banner slide' : 'Enable banner slide'}
+                  title={b.active ? 'Pause slide' : 'Enable slide'}
                 >
-                  Edit
+                  <Power size={14} />
                 </button>
-                <button 
+
+                <button
+                  type="button"
+                  onClick={() => handleDuplicate(b)}
+                  className="banner-mgr-icon-btn btn-compact"
+                  aria-label="Duplicate banner slide"
+                  title="Duplicate slide"
+                >
+                  <Copy size={14} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openEditModal(b)}
+                  className="premium-btn btn-secondary btn-compact banner-mgr-edit-btn"
+                >
+                  <Edit3 size={13} />
+                  <span>Edit</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleDelete(b.id)}
-                  style={{ border: 'none', background: 'rgba(239,68,68,0.1)', color: 'var(--error)', cursor: 'pointer', padding: '8px', borderRadius: '6px' }}
+                  className={`banner-mgr-delete-btn btn-compact${confirmDeleteId === b.id ? ' is-confirm' : ''}`}
+                  aria-label={confirmDeleteId === b.id ? 'Confirm delete banner slide' : 'Delete banner slide'}
+                  title={confirmDeleteId === b.id ? 'Tap again to confirm' : 'Delete slide'}
                 >
                   <Trash size={14} />
+                  {confirmDeleteId === b.id && <span>Confirm</span>}
                 </button>
               </div>
-
             </div>
-          );
-        })}
-      </div>
-
-      {/* Modal Input Form Overlay */}
-      {isModalOpen && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'var(--overlay-bg)',
-          backdropFilter: 'blur(8px)',
-          padding: '20px'
-        }}>
-          
-          <div className="glass" style={{
-            width: '100%',
-            maxWidth: '520px',
-            borderRadius: '24px',
-            border: '1px solid var(--border-color)',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: 'var(--glass-shadow)',
-            overflow: 'hidden'
-          }}>
-            {/* Modal Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px', borderBottom: '1px solid var(--border-color)' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: 800 }}>
-                {editingBanner ? 'Edit Carousel Banner' : 'Create Banner Campaign'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} style={{ border: 'none', background: 'none', cursor: 'pointer' }}><X size={20} /></button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Banner Title *</label>
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="input-field" required />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Banner Image URL *</label>
-                <input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field" placeholder="Paste image link" required />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Target Redirect Link *</label>
-                <input type="text" value={redirectLink} onChange={(e) => setRedirectLink(e.target.value)} className="input-field" required />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Start Schedule *</label>
-                  <input type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input-field" style={{ padding: '8px' }} required />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>End Schedule *</label>
-                  <input type="datetime-local" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input-field" style={{ padding: '8px' }} required />
-                </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', alignItems: 'center' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>Rotation Timer (Seconds)</label>
-                  <input type="number" value={slideshowTimer} onChange={(e) => setSlideshowTimer(Number(e.target.value))} className="input-field" min={2} required />
-                </div>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '18px', fontSize: '13px' }}>
-                  <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} style={{ width: '16px', height: '16px' }} />
-                  <span>Enable Banner Slide</span>
-                </label>
-              </div>
-
-              {/* Action Buttons */}
-              <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setIsModalOpen(false)} className="premium-btn btn-secondary" style={{ flex: 1, padding: '12px' }}>Cancel</button>
-                <button type="submit" className="premium-btn btn-primary" style={{ flex: 1.5, padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                  <Save size={16} />
-                  <span>Save Campaign</span>
-                </button>
-              </div>
-
-            </form>
-          </div>
-
+          ))}
         </div>
       )}
 
+      {/* Advanced Responsive Banner Studio & Cropper Modal */}
+      {isModalOpen && (
+        <BannerEditorModal
+          banner={editingBanner}
+          devices={devices}
+          defaultPriority={localBanners.length + 1}
+          onSave={handleModalSave}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
