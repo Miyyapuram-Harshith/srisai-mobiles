@@ -21,15 +21,15 @@ const AccessoryDetailModal = React.lazy(() => import('./components/AccessoryDeta
 import { SlidersHorizontal, Trash2, Heart, Smartphone, MessageCircle, Compass, Phone, MapPin, Tag, ArrowUpDown, X } from 'lucide-react';
 
 const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: string }> = ({ size = 20, style, fill = 'none' }) => (
-  <svg 
-    viewBox="0 0 24 24" 
-    width={size} 
-    height={size} 
-    stroke="currentColor" 
-    strokeWidth="2" 
-    fill={fill} 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    stroke="currentColor"
+    strokeWidth="2"
+    fill={fill}
+    strokeLinecap="round"
+    strokeLinejoin="round"
     style={style}
   >
     <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
@@ -39,7 +39,7 @@ const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: s
 );
 
 export const App: React.FC = () => {
-  const { 
+  const {
     dbLoading,
     dbError,
     retryDbConnection,
@@ -145,7 +145,7 @@ export const App: React.FC = () => {
           const params = new URLSearchParams(query);
           const brandParam = params.get('brand');
           const offerParam = params.get('offers');
-          
+
           if (brandParam) setSelectedBrands([brandParam]);
           if (offerParam) setSelectedOffers([offerParam]);
         }
@@ -216,26 +216,26 @@ export const App: React.FC = () => {
   };
 
   // Active filter count calculations
-  const activeFiltersCount = 
-    selectedBrands.length + 
-    selectedPriceRanges.length + 
-    selectedRams.length + 
-    selectedStorages.length + 
-    selectedBatteries.length + 
-    selectedAvailabilities.length + 
-    selectedOffers.length + 
-    selectedDeviceTypes.length + 
-    selectedGrades.length + 
-    (filterUnderWarranty ? 1 : 0) + 
-    (filterBoxIncluded ? 1 : 0) + 
-    (filterChargerIncluded ? 1 : 0) + 
-    (filterBattery90Plus ? 1 : 0) + 
+  const activeFiltersCount =
+    selectedBrands.length +
+    selectedPriceRanges.length +
+    selectedRams.length +
+    selectedStorages.length +
+    selectedBatteries.length +
+    selectedAvailabilities.length +
+    selectedOffers.length +
+    selectedDeviceTypes.length +
+    selectedGrades.length +
+    (filterUnderWarranty ? 1 : 0) +
+    (filterBoxIncluded ? 1 : 0) +
+    (filterChargerIncluded ? 1 : 0) +
+    (filterBattery90Plus ? 1 : 0) +
     (searchFilter ? 1 : 0);
 
-  const activeAccFiltersCount = 
-    selectedAccCategories.length + 
-    selectedAccBrands.length + 
-    selectedAccPriceRanges.length + 
+  const activeAccFiltersCount =
+    selectedAccCategories.length +
+    selectedAccBrands.length +
+    selectedAccPriceRanges.length +
     selectedAccAvailabilities.length;
 
   const renderMobilesFiltersContent = () => {
@@ -247,7 +247,7 @@ export const App: React.FC = () => {
             <span>Filters</span>
           </span>
           {(selectedBrands.length > 0 || selectedPriceRanges.length > 0 || selectedRams.length > 0 || selectedStorages.length > 0 || selectedBatteries.length > 0 || selectedAvailabilities.length > 0 || selectedOffers.length > 0 || searchFilter || selectedDeviceTypes.length > 0 || filterUnderWarranty || filterBoxIncluded || filterChargerIncluded || filterBattery90Plus || selectedGrades.length > 0) && (
-            <button 
+            <button
               onClick={handleResetFilters}
               style={{ border: 'none', background: 'none', color: 'var(--error)', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
             >
@@ -433,7 +433,7 @@ export const App: React.FC = () => {
             <span>Filters</span>
           </span>
           {(selectedAccCategories.length > 0 || selectedAccBrands.length > 0 || selectedAccPriceRanges.length > 0 || selectedAccAvailabilities.length > 0) && (
-            <button 
+            <button
               onClick={() => {
                 setSelectedAccCategories([]);
                 setSelectedAccBrands([]);
@@ -460,10 +460,10 @@ export const App: React.FC = () => {
               { key: 'power_banks', label: 'Power Banks' }
             ].map(cat => (
               <label key={cat.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                <input 
-                  type="checkbox" 
-                  checked={selectedAccCategories.includes(cat.key)} 
-                  onChange={() => setSelectedAccCategories(prev => prev.includes(cat.key) ? prev.filter(c => c !== cat.key) : [...prev, cat.key])} 
+                <input
+                  type="checkbox"
+                  checked={selectedAccCategories.includes(cat.key)}
+                  onChange={() => setSelectedAccCategories(prev => prev.includes(cat.key) ? prev.filter(c => c !== cat.key) : [...prev, cat.key])}
                 />
                 <span>{cat.label}</span>
               </label>
@@ -477,10 +477,10 @@ export const App: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto' }}>
             {uniqueBrands.map(b => (
               <label key={b} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                <input 
-                  type="checkbox" 
-                  checked={selectedAccBrands.includes(b)} 
-                  onChange={() => setSelectedAccBrands(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b])} 
+                <input
+                  type="checkbox"
+                  checked={selectedAccBrands.includes(b)}
+                  onChange={() => setSelectedAccBrands(prev => prev.includes(b) ? prev.filter(x => x !== b) : [...prev, b])}
                 />
                 <span>{b}</span>
               </label>
@@ -499,10 +499,10 @@ export const App: React.FC = () => {
               { key: 'above2000', label: 'Above ₹2,000' }
             ].map(range => (
               <label key={range.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-                <input 
-                  type="checkbox" 
-                  checked={selectedAccPriceRanges.includes(range.key)} 
-                  onChange={() => setSelectedAccPriceRanges(prev => prev.includes(range.key) ? prev.filter(r => r !== range.key) : [...prev, range.key])} 
+                <input
+                  type="checkbox"
+                  checked={selectedAccPriceRanges.includes(range.key)}
+                  onChange={() => setSelectedAccPriceRanges(prev => prev.includes(range.key) ? prev.filter(r => r !== range.key) : [...prev, range.key])}
                 />
                 <span>{range.label}</span>
               </label>
@@ -515,18 +515,18 @@ export const App: React.FC = () => {
           <span style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Stock Availability</span>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-              <input 
-                type="checkbox" 
-                checked={selectedAccAvailabilities.includes('instock')} 
-                onChange={() => setSelectedAccAvailabilities(prev => prev.includes('instock') ? prev.filter(x => x !== 'instock') : [...prev, 'instock'])} 
+              <input
+                type="checkbox"
+                checked={selectedAccAvailabilities.includes('instock')}
+                onChange={() => setSelectedAccAvailabilities(prev => prev.includes('instock') ? prev.filter(x => x !== 'instock') : [...prev, 'instock'])}
               />
               <span>In Stock</span>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px' }}>
-              <input 
-                type="checkbox" 
-                checked={selectedAccAvailabilities.includes('out')} 
-                onChange={() => setSelectedAccAvailabilities(prev => prev.includes('out') ? prev.filter(x => x !== 'out') : [...prev, 'out'])} 
+              <input
+                type="checkbox"
+                checked={selectedAccAvailabilities.includes('out')}
+                onChange={() => setSelectedAccAvailabilities(prev => prev.includes('out') ? prev.filter(x => x !== 'out') : [...prev, 'out'])}
               />
               <span>Out of Stock</span>
             </label>
@@ -645,7 +645,7 @@ export const App: React.FC = () => {
     if (selectedPriceRanges.length > 0) {
       let priceMatch = false;
       const price = d.offerPrice;
-      
+
       if (selectedPriceRanges.includes('under10') && price < 10000) priceMatch = true;
       if (selectedPriceRanges.includes('10to20') && price >= 10000 && price <= 20000) priceMatch = true;
       if (selectedPriceRanges.includes('20to30') && price >= 20000 && price <= 30000) priceMatch = true;
@@ -665,7 +665,7 @@ export const App: React.FC = () => {
     if (selectedBatteries.length > 0) {
       let batMatch = false;
       const capacity = parseInt(d.battery.match(/\d+/) ? (d.battery.match(/\d+/) as any)[0] : '0', 10);
-      
+
       if (selectedBatteries.includes('4000plus') && capacity >= 4000) batMatch = true;
       if (selectedBatteries.includes('5000plus') && capacity >= 5000) batMatch = true;
       if (selectedBatteries.includes('6000plus') && capacity >= 6000) batMatch = true;
@@ -789,7 +789,7 @@ export const App: React.FC = () => {
     // Search filter check
     if (searchFilter) {
       const q = searchFilter.toLowerCase();
-      const match = 
+      const match =
         a.name.toLowerCase().includes(q) ||
         a.brand.toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
@@ -891,8 +891,8 @@ export const App: React.FC = () => {
     if (!showSection) return null;
     if (postsToShow.length === 0) return null;
 
-    const sectionTitle = position === 'featured' 
-      ? '🌟 Featured Instagram Highlights' 
+    const sectionTitle = position === 'featured'
+      ? '🌟 Featured Instagram Highlights'
       : instagramSettings.sectionTitle;
 
     const renderPostCard = (post: (typeof postsToShow)[0]) => {
@@ -900,7 +900,7 @@ export const App: React.FC = () => {
       const isReel = post.type === 'reel';
 
       return (
-        <a 
+        <a
           key={post.id}
           href={targetUrl}
           target="_blank"
@@ -909,9 +909,9 @@ export const App: React.FC = () => {
           className="instagram-card"
           title={`${post.customTitle || 'Instagram Post'} - Open on Instagram`}
         >
-          <img 
-            src={post.thumbnailUrl} 
-            alt={post.customTitle || 'Instagram Post'} 
+          <img
+            src={post.thumbnailUrl}
+            alt={post.customTitle || 'Instagram Post'}
             className="instagram-card-img"
             loading="lazy"
             decoding="async"
@@ -963,11 +963,11 @@ export const App: React.FC = () => {
               </p>
             </div>
             {instagramSettings.showFollowButton && (
-              <a 
-                href="https://www.instagram.com/sri_sai_mobiles3048/" 
-                target="_blank" 
-                rel="noopener noreferrer" 
-                className="premium-btn btn-secondary" 
+              <a
+                href="https://www.instagram.com/sri_sai_mobiles3048/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="premium-btn btn-secondary"
                 style={{ borderRadius: '20px', fontSize: '12px', padding: '6px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
               >
                 <Instagram size={14} />
@@ -1009,7 +1009,7 @@ export const App: React.FC = () => {
         <div className="home-page-stack">
           {/* Banner Hero */}
           <HeroCarousel />
-          
+
           {/* Limited Time Countdown sales */}
           <FlashSaleSection />
 
@@ -1039,7 +1039,7 @@ export const App: React.FC = () => {
 
           {/* Catalog grid feature area */}
           <div className="catalog-layout">
-            
+
             {/* Filter Sidebar Left Column */}
             <aside className="glass-card filter-sidebar" style={{ padding: '20px', borderRadius: '20px', position: 'sticky', top: '90px' }}>
               {renderMobilesFiltersContent()}
@@ -1047,7 +1047,7 @@ export const App: React.FC = () => {
 
             {/* Catalog Grid Right Column */}
             <div className="catalog-results-col">
-              
+
               {/* Toolbar: Sorting & Count */}
               <div className="glass-card catalog-results-bar">
                 <div className="catalog-results-count">
@@ -1063,11 +1063,11 @@ export const App: React.FC = () => {
                     Clear Filters
                   </button>
                 )}
-                
+
                 <div className="desktop-only-flex" style={{ alignItems: 'center', gap: '8px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Sort by:</span>
-                  <select 
-                    value={sortBy} 
+                  <select
+                    value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     className="input-field"
                     style={{ padding: '4px 10px', fontSize: '12px', borderRadius: '6px', width: '160px' }}
@@ -1148,9 +1148,9 @@ export const App: React.FC = () => {
                 🕒 Mon-Sat: 10:00 AM - 09:00 PM | Sunday: Closed
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
-                <a 
-                  href="https://www.google.com/maps/place/SRI+SAI+MOBILES/@18.7930915,78.9185849,17z/data=!3m1!4b1!4m6!3m5!1s0x3bcd138e3c1d0c5f:0x306a24477dfe4ccb!8m2!3d18.7930915!4d78.9185849!16s%2Fg%2F11bwyytv11" 
-                  target="_blank" 
+                <a
+                  href="https://www.google.com/maps/place/SRI+SAI+MOBILES/@18.7930915,78.9185849,17z/data=!3m1!4b1!4m6!3m5!1s0x3bcd138e3c1d0c5f:0x306a24477dfe4ccb!8m2!3d18.7930915!4d78.9185849!16s%2Fg%2F11bwyytv11"
+                  target="_blank"
                   rel="noopener noreferrer"
                   className="premium-btn btn-primary"
                   style={{ flex: '1 1 120px', fontSize: '12px', padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
@@ -1158,7 +1158,7 @@ export const App: React.FC = () => {
                   <Compass size={14} />
                   <span>Get Directions</span>
                 </a>
-                <a 
+                <a
                   href={`tel:${storeSettings.storePhone}`}
                   className="premium-btn btn-secondary"
                   style={{ flex: '1 1 120px', fontSize: '12px', padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
@@ -1211,14 +1211,14 @@ export const App: React.FC = () => {
                 Get instant notifications on fresh stock arrivals, price drops, and special exchange offers in Jagtial.
               </p>
             </div>
-            
-            <a 
-              href="https://www.whatsapp.com/channel/0029VbDEZqR1noz4vtAjLc1B" 
-              target="_blank" 
+
+            <a
+              href="https://www.whatsapp.com/channel/0029VbDEZqR1noz4vtAjLc1B"
+              target="_blank"
               rel="noopener noreferrer"
               className="premium-btn btn-primary"
-              style={{ 
-                padding: '12px 24px', borderRadius: '12px', fontSize: '13px', display: 'inline-flex', 
+              style={{
+                padding: '12px 24px', borderRadius: '12px', fontSize: '13px', display: 'inline-flex',
                 alignItems: 'center', gap: '8px', fontWeight: 700, backgroundColor: '#25D366', borderColor: '#25D366'
               }}
             >
@@ -1238,10 +1238,10 @@ export const App: React.FC = () => {
                   </h2>
                   <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>Smartphones currently trending on our social reels.</p>
                 </div>
-                <a 
-                  href="https://www.instagram.com/sri_sai_mobiles3048/" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
+                <a
+                  href="https://www.instagram.com/sri_sai_mobiles3048/"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{ fontSize: '12px', fontWeight: 700, color: 'var(--primary)', textDecoration: 'none' }}
                 >
                   View All Reels &rarr;
@@ -1317,7 +1317,7 @@ export const App: React.FC = () => {
                 Buy premium cases, GaN fast chargers, dynamic earphones, smart watches, and travel power banks.
               </p>
             </div>
-            
+
             <div className="desktop-only-flex" style={{ gap: '10px', alignItems: 'center' }}>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sort by</span>
               <select
@@ -1360,7 +1360,7 @@ export const App: React.FC = () => {
           </div>
 
           <div className="catalog-layout">
-            
+
             {/* Filter Sidebar Left Column */}
             <aside className="glass-card filter-sidebar" style={{ padding: '20px', borderRadius: '20px', position: 'sticky', top: '90px' }}>
               {renderAccessoriesFiltersContent()}
@@ -1378,8 +1378,8 @@ export const App: React.FC = () => {
                   {sortedAccessories.map(acc => {
                     const discountPercent = acc.price > acc.offerPrice ? Math.round(((acc.price - acc.offerPrice) / acc.price) * 100) : 0;
                     return (
-                      <div 
-                        key={acc.id} 
+                      <div
+                        key={acc.id}
                         className="glass-card clickable-card animate-scale-up"
                         onClick={() => setSelectedAccessoryForDetail(acc)}
                         style={{ padding: '12px', display: 'flex', flexDirection: 'column', position: 'relative' }}
@@ -1409,12 +1409,12 @@ export const App: React.FC = () => {
                           <h4 style={{ fontSize: '13px', fontWeight: 700, margin: 0, color: 'var(--text-main)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', height: '36px', lineHeight: 1.4 }}>
                             {acc.name}
                           </h4>
-                          
+
                           {/* Rating and status */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
                             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>⭐ 4.5 Rated</span>
-                            <span style={{ 
-                              fontSize: '9px', fontWeight: 'bold', 
+                            <span style={{
+                              fontSize: '9px', fontWeight: 'bold',
                               color: acc.stockCount === 0 ? 'var(--error)' : 'var(--success)'
                             }}>
                               {acc.stockCount === 0 ? 'Out of Stock' : 'In Stock'}
@@ -1472,8 +1472,8 @@ export const App: React.FC = () => {
     }
 
     return (
-      <div style={{ 
-        padding: '100px 20px', 
+      <div style={{
+        padding: '100px 20px',
         textAlign: 'center',
         display: 'flex',
         flexDirection: 'column',
@@ -1485,9 +1485,9 @@ export const App: React.FC = () => {
       }} className="animate-scale-up">
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <img src="/logo.jpg" alt="Logo" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px solid var(--primary)' }} />
-          <h2 style={{ 
-            fontFamily: 'var(--font-display)', 
-            fontWeight: 800, 
+          <h2 style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 800,
             fontSize: '24px',
             background: 'linear-gradient(90deg, var(--primary), var(--accent))',
             WebkitBackgroundClip: 'text',
@@ -1503,16 +1503,16 @@ export const App: React.FC = () => {
           Oops! The page you are looking for does not exist, has been removed, or is temporarily unavailable.
         </p>
         <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '10px' }}>
-          <button 
-            onClick={() => navigateTo('home')} 
-            className="premium-btn btn-primary" 
+          <button
+            onClick={() => navigateTo('home')}
+            className="premium-btn btn-primary"
             style={{ flex: 1, padding: '12px', borderRadius: '12px', fontSize: '13px' }}
           >
             Back to Home
           </button>
-          <button 
-            onClick={() => navigateTo('home')} 
-            className="premium-btn btn-secondary" 
+          <button
+            onClick={() => navigateTo('home')}
+            className="premium-btn btn-secondary"
             style={{ flex: 1, padding: '12px', borderRadius: '12px', fontSize: '13px' }}
           >
             Continue Shopping
@@ -1533,26 +1533,26 @@ export const App: React.FC = () => {
         justifyContent: 'center',
         minHeight: '100vh',
         gap: '20px',
-        backgroundColor: '#0f172a',
-        color: '#94a3b8',
+        backgroundColor: 'var(--bg-app)',
+        color: 'var(--text-muted)',
         padding: '24px',
         textAlign: 'center'
       }}>
         {dbError ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', maxWidth: '380px' }}>
             <div style={{ color: '#ef4444', fontSize: '32px' }}>⚠️</div>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#f8fafc', margin: 0 }}>Database Connection Failed</h2>
-            <p style={{ fontSize: '13px', color: '#94a3b8', margin: 0, lineHeight: 1.5 }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>Database Connection Failed</h2>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
               {dbError}
             </p>
             <div style={{ display: 'flex', gap: '12px', marginTop: '8px' }}>
-              <button 
-                onClick={retryDbConnection} 
+              <button
+                onClick={retryDbConnection}
                 style={{
                   padding: '8px 16px',
                   borderRadius: '20px',
                   border: 'none',
-                  backgroundColor: '#3b82f6',
+                  backgroundColor: 'var(--primary)',
                   color: '#ffffff',
                   fontSize: '13px',
                   fontWeight: 600,
@@ -1561,14 +1561,14 @@ export const App: React.FC = () => {
               >
                 Retry Connection
               </button>
-              <button 
-                onClick={bypassDbConnection} 
+              <button
+                onClick={bypassDbConnection}
                 style={{
                   padding: '8px 16px',
                   borderRadius: '20px',
-                  border: '1px solid #334155',
+                  border: '1px solid var(--border-color)',
                   backgroundColor: 'transparent',
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   fontSize: '13px',
                   fontWeight: 600,
                   cursor: 'pointer'
@@ -1584,8 +1584,8 @@ export const App: React.FC = () => {
               width: '40px',
               height: '40px',
               borderRadius: '50%',
-              border: '4px solid rgba(255, 255, 255, 0.1)',
-              borderTopColor: '#3b82f6',
+              border: '4px solid var(--border-color)',
+              borderTopColor: 'var(--primary)',
               animation: 'spin 1s linear infinite'
             }} />
             <span style={{ fontSize: '14px', fontWeight: 500 }}>Connecting to Sri Sai database...</span>
@@ -1597,10 +1597,10 @@ export const App: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      
+
       {/* 1. Header (only on store side) */}
       {!isRouteAdmin && (
-        <Header 
+        <Header
           onOpenCart={() => setIsCartOpen(true)}
           onOpenLogin={() => setIsLoginOpen(true)}
           onOpenCustomerOrders={() => navigateTo('orders')}
@@ -1638,13 +1638,13 @@ export const App: React.FC = () => {
         }}>
           <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
             <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, color: 'var(--text-main)', fontSize: '15px' }}>SRI SAI MOBILES</span>
-            <span>Premium Smartphone Retail & E-Commerce Service Hub</span>
+            <span>Buy ◇ Sell ◇ Exchange ◇ We Value Your Money</span>
             <span>Jagitial Main Rd, Near Clock Tower, Jagitial, Telangana - 505327</span>
-            
+
             {/* Instagram social hook */}
-            <a 
-              href="https://www.instagram.com/sri_sai_mobiles3048/" 
-              target="_blank" 
+            <a
+              href="https://www.instagram.com/sri_sai_mobiles3048/"
+              target="_blank"
               rel="noopener noreferrer"
               style={{
                 display: 'inline-flex',
@@ -1683,24 +1683,24 @@ export const App: React.FC = () => {
       )}
 
       {/* 4. Overlay Modals Manager */}
-      <CartDrawer 
+      <CartDrawer
         isOpen={isCartOpen || currentRoute === 'cart'}
         onClose={handleCartClose}
         onOpenLogin={() => { setIsCartOpen(false); setIsLoginOpen(true); }}
         onOpenAddress={() => { setIsCartOpen(false); setIsAddressOpen(true); }}
       />
 
-      <LoginModal 
+      <LoginModal
         isOpen={isLoginOpen}
         onClose={() => setIsLoginOpen(false)}
       />
 
-      <AddressModal 
+      <AddressModal
         isOpen={isAddressOpen}
         onClose={() => setIsAddressOpen(false)}
       />
 
-      <SearchOverlay 
+      <SearchOverlay
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         onSearchSubmit={handleSearchSubmit}
@@ -1719,8 +1719,8 @@ export const App: React.FC = () => {
       {/* Mobile Filters slide-in drawer from left */}
       {isMobileFilterOpen && (
         <div className="mobile-drawer-overlay animate-fade" onClick={() => setIsMobileFilterOpen(false)}>
-          <div 
-            className="mobile-drawer-content" 
+          <div
+            className="mobile-drawer-content"
             onClick={(e) => e.stopPropagation()}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
@@ -1736,7 +1736,7 @@ export const App: React.FC = () => {
               {currentRoute === 'home' || currentRoute.startsWith('filter') ? renderMobilesFiltersContent() : renderAccessoriesFiltersContent()}
             </div>
             <div className="mobile-drawer-footer">
-              <button 
+              <button
                 onClick={() => {
                   if (currentRoute === 'home' || currentRoute.startsWith('filter')) {
                     handleResetFilters();
@@ -1746,7 +1746,7 @@ export const App: React.FC = () => {
                     setSelectedAccPriceRanges([]);
                     setSelectedAccAvailabilities([]);
                   }
-                }} 
+                }}
                 className="clear-btn"
               >
                 Clear All
@@ -1780,15 +1780,15 @@ export const App: React.FC = () => {
                   { value: 'name', label: 'Model Alphabetical' }
                 ].map(opt => (
                   <label key={opt.value} className="mobile-sort-option">
-                    <input 
-                      type="radio" 
-                      name="mobileSort" 
-                      value={opt.value} 
-                      checked={sortBy === opt.value} 
+                    <input
+                      type="radio"
+                      name="mobileSort"
+                      value={opt.value}
+                      checked={sortBy === opt.value}
                       onChange={() => {
                         setSortBy(opt.value);
                         setIsMobileSortOpen(false);
-                      }} 
+                      }}
                     />
                     <span>{opt.label}</span>
                   </label>
@@ -1802,15 +1802,15 @@ export const App: React.FC = () => {
                   { value: 'sales', label: 'Best Sellers (Sales)' }
                 ].map(opt => (
                   <label key={opt.value} className="mobile-sort-option">
-                    <input 
-                      type="radio" 
-                      name="mobileSortAcc" 
-                      value={opt.value} 
-                      checked={accSortBy === opt.value} 
+                    <input
+                      type="radio"
+                      name="mobileSortAcc"
+                      value={opt.value}
+                      checked={accSortBy === opt.value}
                       onChange={() => {
                         setAccSortBy(opt.value);
                         setIsMobileSortOpen(false);
-                      }} 
+                      }}
                     />
                     <span>{opt.label}</span>
                   </label>

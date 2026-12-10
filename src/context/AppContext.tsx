@@ -195,10 +195,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     defaultGreeting: 'Welcome to Sri Sai Mobiles Jagtial! How can we assist you today?'
   });
 
-  // Theme state
+  // Theme state (default: light mode)
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     const saved = sessionStorage.getItem('srisai_theme');
-    return (saved === 'light' || saved === 'dark') ? saved : 'dark';
+    return (saved === 'light' || saved === 'dark') ? saved : 'light';
   });
 
   // Navigation route (hash based)
