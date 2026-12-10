@@ -96,6 +96,16 @@ export const App: React.FC = () => {
     navigateTo('home');
   };
 
+  // Short mobile sort labels for compact side-by-side toolbar
+  const MOBILE_SORT_LABELS: Record<string, string> = {
+    featured: 'Sort By',
+    priceLow: 'Price: Low-High',
+    priceHigh: 'Price: High-Low',
+    popular: 'Popular',
+    sales: 'Best Selling',
+    name: 'Name A-Z',
+  };
+
   // Reset Filters
   const handleResetFilters = () => {
     setSearchFilter('');
@@ -996,23 +1006,34 @@ export const App: React.FC = () => {
     if (currentRoute === 'home' || currentRoute.startsWith('filter') || currentRoute === 'cart') {
       const instagramDevices = devices.filter(d => d.seenOnInstagram && d.status !== 'archived');
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+        <div className="home-page-stack">
           {/* Banner Hero */}
           <HeroCarousel />
           
           {/* Limited Time Countdown sales */}
           <FlashSaleSection />
 
-          {/* Mobile Filter & Sort Toolbar */}
-          <div className="mobile-toolbar glass">
-            <button className="mobile-toolbar-btn" onClick={() => setIsMobileFilterOpen(true)}>
+          {/* Mobile Filter & Sort Toolbar (side-by-side 2-action split bar) */}
+          <div className="mobile-toolbar glass" role="toolbar" aria-label="Filter and sort catalog">
+            <button
+              type="button"
+              className={`mobile-toolbar-btn btn-compact${activeFiltersCount > 0 ? ' is-active' : ''}`}
+              onClick={() => setIsMobileFilterOpen(true)}
+            >
               <SlidersHorizontal size={14} />
-              <span>Filter {activeFiltersCount > 0 ? `(${activeFiltersCount})` : ''}</span>
+              <span>Filter</span>
+              {activeFiltersCount > 0 && (
+                <span className="mobile-toolbar-badge">{activeFiltersCount}</span>
+              )}
             </button>
-            <div className="mobile-toolbar-divider" />
-            <button className="mobile-toolbar-btn" onClick={() => setIsMobileSortOpen(true)}>
+            <div className="mobile-toolbar-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className={`mobile-toolbar-btn btn-compact${sortBy !== 'featured' ? ' is-active' : ''}`}
+              onClick={() => setIsMobileSortOpen(true)}
+            >
               <ArrowUpDown size={14} />
-              <span>Sort By</span>
+              <span className="mobile-toolbar-btn-label">{MOBILE_SORT_LABELS[sortBy] || 'Sort By'}</span>
             </button>
           </div>
 
@@ -1025,14 +1046,23 @@ export const App: React.FC = () => {
             </aside>
 
             {/* Catalog Grid Right Column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="catalog-results-col">
               
               {/* Toolbar: Sorting & Count */}
-              <div className="glass-card" style={{ padding: '12px 20px', borderRadius: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px' }}>
-                <div>
-                  Showing <strong>{sortedDevices.length}</strong> Products
-                  {searchFilter && <span> for search: "<strong>{searchFilter}</strong>"</span>}
+              <div className="glass-card catalog-results-bar">
+                <div className="catalog-results-count">
+                  Showing <strong>{sortedDevices.length}</strong> {sortedDevices.length === 1 ? 'Product' : 'Products'}
+                  {searchFilter && <span> for "<strong>{searchFilter}</strong>"</span>}
                 </div>
+                {activeFiltersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="mobile-only-flex catalog-mobile-reset btn-compact"
+                  >
+                    Clear Filters
+                  </button>
+                )}
                 
                 <div className="desktop-only-flex" style={{ alignItems: 'center', gap: '8px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Sort by:</span>
@@ -1305,16 +1335,27 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Mobile Filter & Sort Toolbar */}
-          <div className="mobile-toolbar glass">
-            <button className="mobile-toolbar-btn" onClick={() => setIsMobileFilterOpen(true)}>
+          {/* Mobile Filter & Sort Toolbar (side-by-side 2-action split bar) */}
+          <div className="mobile-toolbar glass" role="toolbar" aria-label="Filter and sort accessories">
+            <button
+              type="button"
+              className={`mobile-toolbar-btn btn-compact${activeAccFiltersCount > 0 ? ' is-active' : ''}`}
+              onClick={() => setIsMobileFilterOpen(true)}
+            >
               <SlidersHorizontal size={14} />
-              <span>Filter {activeAccFiltersCount > 0 ? `(${activeAccFiltersCount})` : ''}</span>
+              <span>Filter</span>
+              {activeAccFiltersCount > 0 && (
+                <span className="mobile-toolbar-badge">{activeAccFiltersCount}</span>
+              )}
             </button>
-            <div className="mobile-toolbar-divider" />
-            <button className="mobile-toolbar-btn" onClick={() => setIsMobileSortOpen(true)}>
+            <div className="mobile-toolbar-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className={`mobile-toolbar-btn btn-compact${accSortBy !== 'featured' ? ' is-active' : ''}`}
+              onClick={() => setIsMobileSortOpen(true)}
+            >
               <ArrowUpDown size={14} />
-              <span>Sort By</span>
+              <span className="mobile-toolbar-btn-label">{MOBILE_SORT_LABELS[accSortBy] || 'Sort By'}</span>
             </button>
           </div>
 
@@ -1326,7 +1367,7 @@ export const App: React.FC = () => {
             </aside>
 
             {/* Grid display column */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div className="catalog-results-col">
               {sortedAccessories.length === 0 ? (
                 <div className="glass-card" style={{ padding: '80px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
                   <Tag size={48} strokeWidth={1} style={{ marginBottom: '12px' }} />
@@ -1577,7 +1618,7 @@ export const App: React.FC = () => {
           </React.Suspense>
         </div>
       ) : (
-        <main className="container" style={{ flex: 1, paddingBottom: '60px' }}>
+        <main className="container store-main">
           <React.Suspense fallback={<div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)' }}><div className="animate-spin" style={{ width: '32px', height: '32px', margin: '0 auto 12px', border: '3px solid var(--border-color)', borderTopColor: 'var(--primary)', borderRadius: '50%' }} />Loading...</div>}>
             {renderRoute()}
           </React.Suspense>

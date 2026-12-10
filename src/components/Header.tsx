@@ -432,23 +432,15 @@ export const Header: React.FC<HeaderProps> = ({
       {/* ========================================================================= */}
       {/* MOBILE NAVBAR ROW LAYOUT                                                 */}
       {/* ========================================================================= */}
-      <div className="container mobile-header-layout" style={{
-        display: 'none',
-        flexDirection: 'column',
-        gap: '12px'
-      }}>
+      <div className="container mobile-header-layout">
         {/* First Row: Menu, Logo, Cart */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          width: '100%'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="mobile-header-top-row">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             {/* Hamburger Button */}
             <button 
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open navigation menu"
+              className="btn-compact mobile-header-menu-btn"
               style={{
                 background: 'none',
                 border: 'none',
@@ -460,7 +452,7 @@ export const Header: React.FC<HeaderProps> = ({
                 justifyContent: 'center'
               }}
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
             
             {/* Brand Logo & Name */}
@@ -502,6 +494,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button 
             onClick={onOpenCart}
             aria-label="Shopping cart"
+            className="btn-compact"
             style={{
               background: 'none',
               border: 'none',
@@ -544,21 +537,9 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Second Row: Full Width Search Bar */}
         <div 
           onClick={onOpenSearch}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 16px',
-            backgroundColor: 'var(--bg-subtle)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '24px',
-            cursor: 'pointer',
-            color: 'var(--text-muted)',
-            fontSize: '13px',
-            width: '100%'
-          }}
+          className="mobile-header-search"
         >
-          <Search size={16} />
+          <Search size={15} />
           <span>Search for Apple, Samsung, OnePlus...</span>
         </div>
       </div>
