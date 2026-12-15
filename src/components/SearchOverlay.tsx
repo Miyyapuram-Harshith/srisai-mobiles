@@ -149,20 +149,11 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, o
 
   // Filter recently viewed items matching devices database
   const recentlyViewedDevices = devices
-    .filter(d => recentlyViewed.includes(d.id) && d.status !== 'archived')
+    .filter(d => recentlyViewed.includes(d.id))
     .slice(0, 3);
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 100,
-      display: 'flex',
-      flexDirection: 'column',
-      backgroundColor: 'var(--overlay-bg)',
-      backdropFilter: 'blur(12px)',
-      padding: '40px 20px 20px 20px'
-    }} className="animate-fade">
+    <div className="search-overlay-backdrop animate-fade">
       
       <div style={{
         width: '100%',
@@ -170,22 +161,22 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, o
         margin: '0 auto',
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px'
+        gap: '20px'
       }}>
         
         {/* Search Input Box */}
         <form onSubmit={handleSubmit} style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '12px',
+          gap: '10px',
           backgroundColor: 'var(--bg-solid)',
           border: '2px solid var(--primary)',
           borderRadius: '30px',
-          padding: '8px 20px',
+          padding: '8px 14px 8px 18px',
           boxShadow: 'var(--glass-shadow)',
           position: 'relative'
         }} className="animate-slide">
-          <Search size={22} style={{ color: 'var(--primary)' }} />
+          <Search size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
           <input
             ref={inputRef}
             type="text"
@@ -194,6 +185,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, o
             onChange={handleInputChange}
             style={{
               flex: 1,
+              minWidth: 0,
               border: 'none',
               outline: 'none',
               backgroundColor: 'transparent',
@@ -208,7 +200,8 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, o
               type="button" 
               onClick={() => { setQuery(''); setSuggestions([]); setTypoCorrection(null); }}
               aria-label="Clear search input"
-              style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+              className="btn-compact"
+              style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '6px', minHeight: '30px' }}
             >
               <X size={18} />
             </button>
@@ -217,18 +210,7 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({ isOpen, onClose, o
             type="button" 
             onClick={onClose}
             aria-label="Close search overlay"
-            style={{
-              border: 'none',
-              backgroundColor: 'var(--bg-subtle)',
-              cursor: 'pointer',
-              color: 'var(--text-main)',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
+            className="modal-close-btn btn-compact"
           >
             <X size={18} />
           </button>

@@ -106,7 +106,7 @@ export const BannerEditorModal: React.FC<BannerEditorModalProps> = ({
     };
   }, [isCropOpen, onClose]);
 
-  const activeDevices = devices.filter(d => d.status !== 'archived');
+  const activeDevices = devices;
 
   const handleFileChosen = (file?: File) => {
     if (!file) return;

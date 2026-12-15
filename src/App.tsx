@@ -627,8 +627,6 @@ export const App: React.FC = () => {
 
   // Filter Catalog Logic
   const filteredDevices = devices.filter(d => {
-    if (d.status === 'archived') return false;
-
     // Search query check
     if (searchFilter) {
       const q = searchFilter.toLowerCase();
@@ -783,9 +781,6 @@ export const App: React.FC = () => {
 
   // 1. Accessories Filter Logic
   const filteredAccessories = accessories.filter(a => {
-    // Hidden status check
-    if (a.status === 'archived') return false;
-
     // Search filter check
     if (searchFilter) {
       const q = searchFilter.toLowerCase();
@@ -1004,7 +999,7 @@ export const App: React.FC = () => {
   // Router Layout resolution
   const renderRoute = () => {
     if (currentRoute === 'home' || currentRoute.startsWith('filter') || currentRoute === 'cart') {
-      const instagramDevices = devices.filter(d => d.seenOnInstagram && d.status !== 'archived');
+      const instagramDevices = devices.filter(d => d.seenOnInstagram);
       return (
         <div className="home-page-stack">
           {/* Banner Hero */}
@@ -1104,38 +1099,23 @@ export const App: React.FC = () => {
           </div>
 
           {/* Customer Trust Section */}
-          <div className="glass-card" style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
-            gap: '20px',
-            padding: '24px 30px',
-            borderRadius: '20px',
-            marginTop: '10px',
-            textAlign: 'center'
-          }}>
+          <div className="glass-card home-trust-grid">
             {[
               { title: 'Trusted Local Store', desc: "Jagtial's premier mobile showroom" },
               { title: '40K+ Followers', desc: 'Join our popular Instagram community' },
               { title: 'Buy • Sell • Exchange', desc: 'Best value for your old smartphones' },
               { title: 'Guaranteed Prices', desc: 'Genuine products & store warranty support' }
             ].map((item, idx) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--primary)' }}>✓ {item.title}</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{item.desc}</span>
+              <div key={idx} className="home-trust-item">
+                <span className="home-trust-title">✓ {item.title}</span>
+                <span className="home-trust-desc">{item.desc}</span>
               </div>
             ))}
           </div>
 
           {/* Visit Our Store Section */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
-            gap: '24px',
-            marginTop: '20px',
-            borderTop: '1px solid var(--border-color)',
-            paddingTop: '30px'
-          }}>
-            <div className="glass-card" style={{ padding: '24px', borderRadius: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div className="home-showroom-grid">
+            <div className="glass-card home-showroom-card">
               <h3 style={{ fontSize: '18px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
                 <MapPin size={18} style={{ color: 'var(--primary)' }} />
                 <span>Visit Our Showroom</span>
@@ -1170,7 +1150,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Embedded Google Map iframe in showroom widget */}
-            <div className="glass-card" style={{ padding: '10px', borderRadius: '20px', height: '220px' }}>
+            <div className="glass-card home-map-card">
               <iframe
                 title="Sri Sai Mobiles Jagtial Location"
                 src="https://maps.google.com/maps?q=18.7930915,78.9185849&z=17&output=embed"
@@ -1187,18 +1167,7 @@ export const App: React.FC = () => {
           <InstagramFeed position="middle" />
 
           {/* WhatsApp Channel Promo Card */}
-          <div className="glass-card" style={{
-            background: 'linear-gradient(135deg, rgba(37, 211, 102, 0.08) 0%, rgba(18, 140, 126, 0.08) 100%)',
-            border: '1px solid rgba(37, 211, 102, 0.2)',
-            padding: '24px',
-            borderRadius: '20px',
-            marginTop: '20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '20px',
-            flexWrap: 'wrap'
-          }}>
+          <div className="glass-card home-whatsapp-banner">
             <div style={{ flex: 1, minWidth: 'min(100%, 260px)' }}>
               <span style={{
                 fontSize: '10px', backgroundColor: 'rgba(37, 211, 102, 0.15)', color: '#128C7E',
@@ -1216,7 +1185,7 @@ export const App: React.FC = () => {
               href="https://www.whatsapp.com/channel/0029VbDEZqR1noz4vtAjLc1B"
               target="_blank"
               rel="noopener noreferrer"
-              className="premium-btn btn-primary"
+              className="premium-btn btn-primary home-whatsapp-cta-btn"
               style={{
                 padding: '12px 24px', borderRadius: '12px', fontSize: '13px', display: 'inline-flex',
                 alignItems: 'center', gap: '8px', fontWeight: 700, backgroundColor: '#25D366', borderColor: '#25D366'
@@ -1229,8 +1198,8 @@ export const App: React.FC = () => {
 
           {/* A. Seen on Instagram Product Slider */}
           {instagramDevices.length > 0 && (
-            <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-color)', paddingTop: '30px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div className="home-ig-section">
+              <div className="home-ig-header">
                 <div>
                   <h2 style={{ fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Instagram size={20} style={{ color: '#E1306C' }} />
@@ -1248,7 +1217,7 @@ export const App: React.FC = () => {
                 </a>
               </div>
 
-              <div className="grid-responsive" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))' }}>
+              <div className="grid-responsive">
                 {instagramDevices.map(d => (
                   <ProductCard key={d.id} device={d} />
                 ))}
@@ -1274,7 +1243,7 @@ export const App: React.FC = () => {
     }
 
     if (currentRoute === 'wishlist') {
-      const wishlistedDevices = devices.filter(d => wishlist.includes(d.id) && d.status !== 'archived');
+      const wishlistedDevices = devices.filter(d => wishlist.includes(d.id));
       return (
         <div style={{ padding: '20px 0' }} className="animate-fade">
           <div style={{ marginBottom: '24px' }}>
@@ -1620,7 +1589,12 @@ export const App: React.FC = () => {
       ) : (
         <main className="container store-main">
           <React.Suspense fallback={<div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)' }}><div className="animate-spin" style={{ width: '32px', height: '32px', margin: '0 auto 12px', border: '3px solid var(--border-color)', borderTopColor: 'var(--primary)', borderRadius: '50%' }} />Loading...</div>}>
-            {renderRoute()}
+            <div
+              key={currentRoute.startsWith('filter') || currentRoute === 'cart' ? 'home' : currentRoute.split('?')[0]}
+              className="animate-fade"
+            >
+              {renderRoute()}
+            </div>
           </React.Suspense>
         </main>
       )}
@@ -1728,8 +1702,8 @@ export const App: React.FC = () => {
           >
             <div className="mobile-drawer-header">
               <h3>Filters</h3>
-              <button onClick={() => setIsMobileFilterOpen(false)} className="close-btn" aria-label="Close filters">
-                <X size={20} />
+              <button onClick={() => setIsMobileFilterOpen(false)} className="close-btn modal-close-btn btn-compact" aria-label="Close filters">
+                <X size={18} />
               </button>
             </div>
             <div className="mobile-drawer-body">
@@ -1765,8 +1739,8 @@ export const App: React.FC = () => {
           <div className="mobile-sort-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-sheet-header">
               <h3>Sort By</h3>
-              <button onClick={() => setIsMobileSortOpen(false)} className="close-btn" aria-label="Close sort options">
-                <X size={20} />
+              <button onClick={() => setIsMobileSortOpen(false)} className="close-btn modal-close-btn btn-compact" aria-label="Close sort options">
+                <X size={18} />
               </button>
             </div>
             <div className="mobile-sheet-body">

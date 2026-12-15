@@ -169,44 +169,27 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 100,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'var(--overlay-bg)',
-      backdropFilter: 'blur(8px)',
-      padding: '20px'
-    }} className="animate-fade">
+    <div className="mobile-sheet-backdrop animate-fade" onClick={onClose}>
       
-      <div className="glass animate-slide" style={{
-        width: 'min(100%, 420px)',
-        maxWidth: '100%',
-        borderRadius: '24px',
-        border: '1px solid var(--border-color)',
-        padding: '30px 24px',
-        boxShadow: 'var(--glass-shadow)',
-        position: 'relative'
-      }}>
+      <div
+        className="glass mobile-sheet-panel is-narrow"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          padding: '28px 22px',
+          position: 'relative',
+          overflowY: 'auto'
+        }}
+      >
         
         {/* Close Button */}
         <button 
           onClick={onClose}
+          aria-label="Close login modal"
+          className="modal-close-btn btn-compact"
           style={{
             position: 'absolute',
-            top: '16px',
-            right: '16px',
-            border: 'none',
-            background: 'var(--bg-subtle)',
-            borderRadius: '50%',
-            width: '32px',
-            height: '32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer'
+            top: '14px',
+            right: '14px'
           }}
         >
           <X size={16} />

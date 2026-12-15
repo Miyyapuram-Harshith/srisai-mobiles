@@ -64,27 +64,26 @@ export const AccessoryDetailModal: React.FC<AccessoryDetailModalProps> = ({
   const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 1000,
-      backgroundColor: 'rgba(0,0,0,0.6)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      backdropFilter: 'blur(6px)', padding: '16px'
-    }}>
-      <div className="glass-card animate-scale-up accessory-modal-grid" style={{
-        width: 'min(100%, 850px)', maxHeight: '90vh',
-        overflowY: 'auto', borderRadius: '24px', padding: '24px',
-        border: '1px solid var(--border-color)', position: 'relative',
-        display: 'grid', gap: '24px'
-      }}>
+    <div className="mobile-sheet-backdrop animate-fade" onClick={onClose}>
+      <div
+        className="glass-card mobile-sheet-panel is-wide accessory-modal-grid"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          overflowY: 'auto',
+          padding: '20px',
+          position: 'relative',
+          display: 'grid',
+          gap: '20px'
+        }}
+      >
         
         {/* Close Button */}
         <button 
           onClick={onClose}
+          aria-label="Close accessory details"
+          className="modal-close-btn btn-compact"
           style={{
-            position: 'absolute', top: '16px', right: '16px', zIndex: 10,
-            border: 'none', background: 'var(--bg-subtle)', cursor: 'pointer',
-            padding: '8px', borderRadius: '50%', color: 'var(--text-main)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center'
+            position: 'absolute', top: '14px', right: '14px', zIndex: 10
           }}
         >
           <X size={18} />

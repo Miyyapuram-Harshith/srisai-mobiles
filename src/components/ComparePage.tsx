@@ -104,7 +104,7 @@ export const ComparePage: React.FC = () => {
         const validIds = idsParam
           .split(',')
           .map(s => s.trim())
-          .filter(id => devices.some(d => d.id === id && d.status !== 'archived'))
+          .filter(id => devices.some(d => d.id === id))
           .slice(0, 4);
         if (validIds.length > 0) {
           setCompareDevices(validIds);
@@ -117,7 +117,7 @@ export const ComparePage: React.FC = () => {
 
   const compareDevices = useMemo(() => {
     return comparisonList
-      .map(id => devices.find(d => d.id === id && d.status !== 'archived'))
+      .map(id => devices.find(d => d.id === id))
       .filter((d): d is Device => Boolean(d));
   }, [comparisonList, devices]);
 
@@ -192,7 +192,7 @@ export const ComparePage: React.FC = () => {
     };
   }, [compareDevices, metricsMap]);
 
-  const activeCatalog = useMemo(() => devices.filter(d => d.status !== 'archived'), [devices]);
+  const activeCatalog = devices;
   const availableBrands = useMemo(
     () => Array.from(new Set(activeCatalog.map(d => d.brand))).sort(),
     [activeCatalog]

@@ -453,7 +453,6 @@ export const AccessoryManager: React.FC = () => {
                       key={acc.id}
                       style={{ 
                         borderBottom: '1px solid var(--border-color)',
-                        opacity: acc.status === 'archived' ? 0.6 : 1,
                         transition: 'background-color 0.2s'
                       }}
                       onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-subtle)'}
@@ -593,8 +592,7 @@ export const AccessoryManager: React.FC = () => {
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
-                    margin: 0,
-                    opacity: acc.status === 'archived' ? 0.6 : 1
+                    margin: 0
                   }}
                 >
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -865,7 +863,6 @@ export const AccessoryManager: React.FC = () => {
                 <select value={status} onChange={(e) => setStatus(e.target.value as Accessory['status'])} className="input-field">
                   <option value="available">Active Available</option>
                   <option value="out_of_stock">Out of Stock</option>
-                  <option value="archived">Archived Hidden</option>
                 </select>
               </div>
 

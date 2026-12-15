@@ -576,9 +576,9 @@ export const Header: React.FC<HeaderProps> = ({
               <button 
                 onClick={() => setIsMobileMenuOpen(false)} 
                 aria-label="Close navigation menu"
-                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                className="modal-close-btn btn-compact"
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 

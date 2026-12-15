@@ -108,36 +108,16 @@ export const AddressModal: React.FC<AddressModalProps> = ({ isOpen, onClose }) =
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 100,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'var(--overlay-bg)',
-      backdropFilter: 'blur(8px)',
-      padding: '20px'
-    }} className="animate-fade">
+    <div className="mobile-sheet-backdrop animate-fade" onClick={onClose}>
       
-      <div className="glass animate-slide" style={{
-        width: 'min(100%, 560px)',
-        maxWidth: '100%',
-        maxHeight: '85vh',
-        borderRadius: '24px',
-        border: '1px solid var(--border-color)',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: 'var(--glass-shadow)',
-        overflow: 'hidden'
-      }}>
+      <div className="glass mobile-sheet-panel" onClick={(e) => e.stopPropagation()}>
         
         {/* Header */}
         <div style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '20px 24px',
+          padding: '16px 20px',
           borderBottom: '1px solid var(--border-color)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -146,17 +126,8 @@ export const AddressModal: React.FC<AddressModalProps> = ({ isOpen, onClose }) =
           </div>
           <button 
             onClick={onClose}
-            style={{
-              border: 'none',
-              background: 'var(--bg-subtle)',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
+            aria-label="Close address modal"
+            className="modal-close-btn btn-compact"
           >
             <X size={16} />
           </button>
@@ -166,7 +137,8 @@ export const AddressModal: React.FC<AddressModalProps> = ({ isOpen, onClose }) =
         <div style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '24px'
+          WebkitOverflowScrolling: 'touch',
+          padding: '18px 20px'
         }}>
           {showAddForm ? (
             /* Add New Address Form */

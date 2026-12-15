@@ -286,28 +286,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   if (orderSuccess) {
     return (
-      <div style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: 'var(--overlay-bg)',
-        backdropFilter: 'blur(8px)',
-        padding: '20px'
-      }} className="animate-fade">
-        <div className="glass-card animate-slide" style={{
-          width: '100%',
-          maxWidth: '450px',
+      <div className="mobile-sheet-backdrop animate-fade">
+        <div className="mobile-sheet-panel is-narrow" style={{
           textAlign: 'center',
-          padding: '40px 24px',
-          display: 'flex',
-          flexDirection: 'column',
+          padding: '32px 22px',
           alignItems: 'center',
-          gap: '16px',
-          boxShadow: 'var(--glass-shadow)',
-          borderRadius: '24px'
+          gap: '16px'
         }}>
           <div style={{
             width: '60px',
@@ -384,42 +368,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   }
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 100,
-      display: 'flex',
-      justifyContent: 'flex-end',
-      backgroundColor: 'var(--overlay-bg)',
-      backdropFilter: 'blur(6px)'
-    }} className="animate-fade" onClick={onClose}>
+    <div className="cart-drawer-backdrop animate-fade" onClick={onClose}>
       
       {/* Drawer Body */}
       <div 
         onClick={(e) => e.stopPropagation()}
-        className="glass animate-slide"
-        style={{
-          width: 'min(100%, 460px)',
-          maxWidth: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          boxShadow: 'var(--glass-shadow)',
-          borderLeft: '1px solid var(--border-color)'
-        }}
+        className="glass cart-drawer-panel animate-drawer-right"
       >
         
         {/* Header */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '20px 24px',
-          borderBottom: '1px solid var(--border-color)'
-        }}>
+        <div className="cart-drawer-header">
           {isCheckingOut ? (
             <button 
               onClick={() => setIsCheckingOut(false)}
+              className="btn-compact"
               style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 700, fontSize: '14px' }}
             >
               <ChevronLeft size={16} />
@@ -437,31 +399,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <button 
             onClick={onClose}
             aria-label="Close cart"
-            style={{
-              border: 'none',
-              background: 'var(--bg-subtle)',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
+            className="modal-close-btn btn-compact"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Content area */}
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '20px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px'
-        }}>
+        <div className="cart-drawer-body">
           
           {/* STEP 1: CART OVERVIEW */}
           {!isCheckingOut ? (
@@ -520,24 +465,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <button 
                           onClick={() => updateCartQty(item.deviceId, item.selectedColor, item.quantity - 1)}
                           aria-label={`Decrease quantity of ${item.name}`}
-                          style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '2px 8px', display: 'flex', alignItems: 'center' }}
+                          className="btn-compact"
+                          style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '6px 10px', minHeight: '30px', display: 'flex', alignItems: 'center' }}
                         >
-                          <Minus size={11} />
+                          <Minus size={12} />
                         </button>
                         <span style={{ padding: '0 8px', fontSize: '12px', fontWeight: 600 }}>{item.quantity}</span>
                         <button 
                           onClick={() => updateCartQty(item.deviceId, item.selectedColor, item.quantity + 1)}
                           aria-label={`Increase quantity of ${item.name}`}
-                          style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '2px 8px', display: 'flex', alignItems: 'center' }}
+                          className="btn-compact"
+                          style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '6px 10px', minHeight: '30px', display: 'flex', alignItems: 'center' }}
                         >
-                          <Plus size={11} />
+                          <Plus size={12} />
                         </button>
                       </div>
 
                       <button 
                         onClick={() => removeFromCart(item.deviceId, item.selectedColor)}
                         aria-label={`Remove ${item.name} from cart`}
-                        style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                        className="btn-compact"
+                        style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '6px', minHeight: '30px' }}
                         onMouseEnter={(e) => e.currentTarget.style.color = 'var(--error)'}
                         onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-muted)'}
                       >
@@ -828,7 +776,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         {cartWithDetails.length > 0 && (
           <div style={{
             borderTop: '1px solid var(--border-color)',
-            padding: '20px 24px',
+            padding: '16px 20px',
+            paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
             backgroundColor: 'var(--bg-subtle)'
           }}>
             

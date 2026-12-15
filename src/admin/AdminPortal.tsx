@@ -22,19 +22,23 @@ export const AdminPortal: React.FC = () => {
   const [activeSubRoute, setActiveSubRoute] = useState<'dashboard' | 'devices' | 'banners' | 'sales' | 'admins' | 'notifications' | 'orders' | 'communications' | 'instagram' | 'accessories' | 'audit_logs'>('dashboard');
   const [ordersFilter, setOrdersFilter] = useState<string>('all');
   const [ordersMenuExpanded, setOrdersMenuExpanded] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 900 : true
+  );
 
   const handleSubRouteSwitch = (route: typeof activeSubRoute, orderFilterVal?: string) => {
     if (hasAnyUnsavedChanges) {
       if (window.confirm("You have unsaved changes in the admin panel. Switching tabs will discard them. Are you sure you want to proceed?")) {
         setActiveSubRoute(route);
         if (orderFilterVal !== undefined) setOrdersFilter(orderFilterVal);
+        if (typeof window !== 'undefined' && window.innerWidth < 900) setSidebarOpen(false);
       } else {
         showToast("Tab switch cancelled. Save your changes first.", "info");
       }
     } else {
       setActiveSubRoute(route);
       if (orderFilterVal !== undefined) setOrdersFilter(orderFilterVal);
+      if (typeof window !== 'undefined' && window.innerWidth < 900) setSidebarOpen(false);
     }
   };
 
@@ -109,30 +113,17 @@ export const AdminPortal: React.FC = () => {
   ];
 
   return (
-    <div style={{
-      display: 'flex',
-      minHeight: 'calc(100vh - 70px)',
-      position: 'relative'
-    }} className="animate-fade">
-      
+    <div className="admin-shell animate-fade">
+      {sidebarOpen && (
+        <div
+          className="admin-sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Sidebar Navigation */}
-      <aside 
-        className="glass"
-        style={{
-          width: sidebarOpen ? '260px' : '0px',
-          overflowY: 'auto',
-          overflowX: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRight: sidebarOpen ? '1px solid var(--border-color)' : 'none',
-          transition: 'width 0.3s ease',
-          zIndex: 40,
-          position: 'sticky',
-          top: '70px',
-          height: 'calc(100vh - 70px)',
-          flexShrink: 0
-        }}
-      >
+      <aside className={`glass admin-sidebar${sidebarOpen ? '' : ' is-collapsed'}`}>
         {/* User Card & Permission Switcher */}
         <div style={{
           padding: '16px 20px',
@@ -568,33 +559,17 @@ export const AdminPortal: React.FC = () => {
       </aside>
 
       {/* Main Administrative Screen Area */}
-      <main style={{
-        flex: 1,
-        padding: '24px 30px',
-        overflowX: 'hidden'
-      }}>
+      <main className="admin-main">
         {/* Toggle Button */}
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
-          style={{
-            border: 'none',
-            background: 'var(--bg-subtle)',
-            padding: '6px 12px',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '12px',
-            fontWeight: 600,
-            marginBottom: '20px'
-          }}
+          className="admin-nav-toggle btn-compact"
         >
           {sidebarOpen ? <X size={14} /> : <Menu size={14} />}
-          <span>{sidebarOpen ? 'Hide Navigation' : 'Show Navigation'}</span>
+          <span>{sidebarOpen ? 'Hide Navigation' : 'Admin Menu'}</span>
         </button>
 
-        <div className="animate-fade">
+        <div key={activeSubRoute} className="animate-fade">
           {activeSubRoute === 'dashboard' && <AdminDashboard />}
           {activeSubRoute === 'devices' && <DeviceManager />}
           {activeSubRoute === 'accessories' && <AccessoryManager />}

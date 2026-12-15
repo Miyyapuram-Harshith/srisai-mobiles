@@ -4,7 +4,7 @@ import { Device, Specifications, DeviceType } from '../types';
 import { mapDeviceToDbProduct } from '../lib/mappers';
 import { api } from '../lib/api-client';
 import { 
-  Plus, Edit2, Copy, Archive, Trash2, X, 
+  Plus, Edit2, Copy, Trash2, X, 
   Smartphone, Tag, AlertTriangle, Layers, Save, CheckSquare, Square 
 } from 'lucide-react';
 
@@ -61,11 +61,6 @@ export const DeviceManager: React.FC = () => {
     showToast("Product duplicated locally", "info");
   };
 
-  const handleArchive = (id: string) => {
-    setLocalDevices(prev => prev.map(d => d.id === id ? { ...d, status: 'archived' } : d));
-    showToast("Product marked archived locally", "info");
-  };
-
   const handleDelete = (id: string) => {
     if (window.confirm("Are you sure you want to delete this device catalog entry?")) {
       setLocalDevices(prev => prev.filter(d => d.id !== id));
@@ -95,7 +90,7 @@ export const DeviceManager: React.FC = () => {
       // 2. Save/insert/update local devices
       for (const d of localDevices) {
         const dbProduct = mapDeviceToDbProduct(d);
-        dbProduct.status = d.stockCount > 0 ? (d.status === 'archived' ? 'archived' : 'available') : 'out_of_stock';
+        dbProduct.status = d.stockCount > 0 ? 'available' : 'out_of_stock';
         
         const exists = devices.some(x => x.id === d.id);
         if (!exists || d.id.includes('-copy-') || d.id.includes('-temp-')) {
@@ -423,7 +418,7 @@ export const DeviceManager: React.FC = () => {
       features: featureList,
       images: imageList,
       videoUrl: videoUrl || undefined,
-      status: stockCount > 0 ? (editingDevice?.status === 'archived' ? 'archived' : 'available') : 'out_of_stock',
+      status: stockCount > 0 ? 'available' : 'out_of_stock',
       views: editingDevice?.views || 0,
       sales: editingDevice?.sales || 0,
       deviceType,
@@ -501,7 +496,7 @@ export const DeviceManager: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: 800 }}>Device Inventory</h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Create, update, duplicate, or archive devices in the shopping catalog.</p>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Create, update, duplicate, or remove devices in the shopping catalog.</p>
         </div>
         
         <button 
@@ -602,8 +597,7 @@ export const DeviceManager: React.FC = () => {
                 <tr 
                   key={d.id} 
                   style={{ 
-                    borderBottom: '1px solid var(--border-color)',
-                    opacity: d.status === 'archived' ? 0.6 : 1
+                    borderBottom: '1px solid var(--border-color)'
                   }}
                 >
                   {/* Details */}
@@ -651,9 +645,7 @@ export const DeviceManager: React.FC = () => {
 
                   {/* Status */}
                   <td style={{ padding: '12px 16px' }}>
-                    {d.status === 'archived' ? (
-                       <span className="badge" style={{ backgroundColor: 'var(--border-color)', color: 'var(--text-muted)' }}>Archived</span>
-                    ) : d.stockCount === 0 ? (
+                    {d.stockCount === 0 ? (
                       <span className="badge badge-out">Out of stock</span>
                     ) : d.stockCount <= 2 ? (
                       <span className="badge badge-low-stock">Low Stock</span>
@@ -679,15 +671,6 @@ export const DeviceManager: React.FC = () => {
                       >
                         <Copy size={13} />
                       </button>
-                      {d.status !== 'archived' && (
-                        <button 
-                          onClick={() => handleArchive(d.id)}
-                          style={{ border: 'none', background: 'var(--bg-subtle)', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
-                          title="Archive Device"
-                        >
-                          <Archive size={13} />
-                        </button>
-                      )}
                       <button 
                         onClick={() => handleDelete(d.id)}
                         style={{ border: 'none', background: 'rgba(239,68,68,0.1)', color: 'var(--error)', cursor: 'pointer', padding: '6px', borderRadius: '6px' }}
@@ -723,8 +706,7 @@ export const DeviceManager: React.FC = () => {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px',
-                  margin: 0,
-                  opacity: d.status === 'archived' ? 0.6 : 1
+                  margin: 0
                 }}
               >
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -738,9 +720,7 @@ export const DeviceManager: React.FC = () => {
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{d.brand} • {d.variant}</span>
                   </div>
                   <div>
-                    {d.status === 'archived' ? (
-                      <span className="badge" style={{ backgroundColor: 'var(--border-color)', color: 'var(--text-muted)' }}>Archived</span>
-                    ) : d.stockCount === 0 ? (
+                    {d.stockCount === 0 ? (
                       <span className="badge badge-out">Out</span>
                     ) : d.stockCount <= 2 ? (
                       <span className="badge badge-low-stock">Low</span>
@@ -783,16 +763,6 @@ export const DeviceManager: React.FC = () => {
                   >
                     Duplicate
                   </button>
-                  {d.status !== 'archived' && (
-                    <button 
-                      onClick={() => handleArchive(d.id)}
-                      className="premium-btn btn-secondary"
-                      style={{ padding: '8px 12px', borderRadius: '8px', fontSize: '12px', minHeight: '36px' }}
-                      title="Archive"
-                    >
-                      <Archive size={14} />
-                    </button>
-                  )}
                   <button 
                     onClick={() => handleDelete(d.id)}
                     className="premium-btn btn-secondary"

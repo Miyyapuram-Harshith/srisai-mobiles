@@ -36,7 +36,7 @@ export interface Device {
   features: string[];
   images: string[]; // URLs or Base64 strings
   videoUrl?: string;
-  status: 'available' | 'out_of_stock' | 'archived';
+  status: 'available' | 'out_of_stock';
   views: number;
   sales: number;
   
@@ -350,7 +350,7 @@ export interface Accessory {
   description: string;
   colors: string[];
   images: string[];
-  status: 'available' | 'out_of_stock' | 'archived';
+  status: 'available' | 'out_of_stock';
   specifications: Record<string, string>;
   features: string[];
   views: number;

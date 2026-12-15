@@ -64,12 +64,11 @@ export const FlashSaleManager: React.FC = () => {
     };
   }, []);
 
-  const activeSales = localSales.filter(fs => devices.find(d => d.id === fs.deviceId)?.status !== 'archived');
+  const activeSales = localSales.filter(fs => devices.some(d => d.id === fs.deviceId));
 
   const openAddModal = () => {
     setEditingSale(null);
-    const available = devices.filter(d => d.status !== 'archived');
-    setDeviceId(available[0]?.id || '');
+    setDeviceId(devices[0]?.id || '');
     setDiscountPercentage(15);
     setStockLimit(5);
 
@@ -469,7 +468,7 @@ export const FlashSaleManager: React.FC = () => {
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>Select Target Device *</label>
                 <select value={deviceId} onChange={(e) => setDeviceId(e.target.value)} className="input-field" style={{ padding: '10px', fontSize: '13px' }} required>
-                  {devices.filter(d => d.status !== 'archived').map(d => (
+                  {devices.map(d => (
                     <option key={d.id} value={d.id}>
                       {d.brand} {d.modelName} ({d.variant}) — ₹{d.price.toLocaleString('en-IN')}
                     </option>

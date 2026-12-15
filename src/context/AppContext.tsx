@@ -122,7 +122,6 @@ interface AppContextType {
   saveDevice: (device: Omit<Device, 'id' | 'views' | 'sales'> & { id?: string }) => Promise<void>;
   duplicateDevice: (id: string) => Promise<void>;
   deleteDevice: (id: string) => Promise<void>;
-  archiveDevice: (id: string) => Promise<void>;
   saveBanner: (banner: Omit<Banner, 'id'> & { id?: string }) => Promise<void>;
   deleteBanner: (id: string) => Promise<void>;
   reorderBanners: (list: Banner[]) => Promise<void>;
@@ -1450,17 +1449,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const archiveDevice = async (id: string) => {
-    try {
-      await api.put(`/api/products/${encodeURIComponent(id)}`, { status: 'archived' });
-      await refetchProducts();
-      addAuditLog(`Archived Smartphone Entry: ID ${id}`, currentUser?.email || 'Admin');
-    } catch (err) {
-      console.error('Failed to archive device:', err);
-      throw err;
-    }
-  };
-
   // Admin Banner Management
   const saveBanner = async (bannerData: Omit<Banner, 'id'> & { id?: string }) => {
     try {
@@ -1740,7 +1728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       incrementAccessoryViews, incrementAccessorySales,
  
       addAdminEmail, removeAdminEmail, toggleAdminState,
-      saveDevice, duplicateDevice, deleteDevice, archiveDevice,
+      saveDevice, duplicateDevice, deleteDevice,
       saveBanner, deleteBanner, reorderBanners,
       saveFlashSale, deleteFlashSale,
       addNotification, markNotificationRead, markAllNotificationsRead,
@@ -1764,59 +1752,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }}>
       {children}
       {/* Toast Overlay Renderer */}
-      <div style={{
-        position: 'fixed',
-        bottom: '24px',
-        right: '24px',
-        zIndex: 99999,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        pointerEvents: 'none'
-      }}>
+      <div className="toast-stack">
         {toasts.map(t => (
-          <div 
-            key={t.id} 
-            className="glass" 
-            style={{
-              padding: '12px 20px',
-              borderRadius: '12px',
-              border: t.type === 'success' ? '1px solid rgba(16, 185, 129, 0.4)' : (t.type === 'error' ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(59, 130, 246, 0.4)'),
-              backgroundColor: t.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : (t.type === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(59, 130, 246, 0.15)'),
-              color: 'var(--text-main)',
-              fontSize: '13px',
-              fontWeight: 600,
-              boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.3)',
-              backdropFilter: 'blur(8px)',
-              pointerEvents: 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              animation: 'slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards'
-            }}
+          <div
+            key={t.id}
+            className={`toast-item toast-${t.type}`}
           >
             <span style={{
               width: '8px',
               height: '8px',
               borderRadius: '50%',
-              backgroundColor: t.type === 'success' ? '#10b981' : (t.type === 'error' ? '#ef4444' : '#3b82f6')
+              flexShrink: 0,
+              backgroundColor: t.type === 'success' ? 'var(--success)' : (t.type === 'error' ? 'var(--error)' : 'var(--primary)')
             }} />
             <span>{t.message}</span>
           </div>
         ))}
       </div>
-      <style>{`
-        @keyframes slideIn {
-          from {
-            transform: translateX(100%) translateY(10px);
-            opacity: 0;
-          }
-          to {
-            transform: translateX(0) translateY(0);
-            opacity: 1;
-          }
-        }
-      `}</style>
     </AppContext.Provider>
   );
 };

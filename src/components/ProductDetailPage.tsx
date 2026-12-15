@@ -216,9 +216,9 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
   };
 
   // Related & Similar Lists
-  const relatedProducts = devices.filter(d => d.brand === device.brand && d.id !== device.id && d.status !== 'archived').slice(0, 4);
-  const similarProducts = devices.filter(d => Math.abs(d.offerPrice - device.offerPrice) <= 25000 && d.id !== device.id && d.status !== 'archived').slice(0, 4);
-  const viewedDevices = devices.filter(d => recentlyViewed.includes(d.id) && d.id !== device.id && d.status !== 'archived').slice(0, 4);
+  const relatedProducts = devices.filter(d => d.brand === device.brand && d.id !== device.id).slice(0, 4);
+  const similarProducts = devices.filter(d => Math.abs(d.offerPrice - device.offerPrice) <= 25000 && d.id !== device.id).slice(0, 4);
+  const viewedDevices = devices.filter(d => recentlyViewed.includes(d.id) && d.id !== device.id).slice(0, 4);
 
   // Device type label resolver
   const getClassificationLabel = () => {
