@@ -58,7 +58,8 @@ npm run dev
 npm run pages:dev
 ```
 
-### 4. Build & Verify ### 4. Build & Verify
+### 4. Build & Verify 
+
 ```bash
 # Typecheck and build frontend
 npm run build
