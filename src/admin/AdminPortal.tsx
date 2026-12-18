@@ -464,8 +464,8 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
             </button>
           )}
 
-          {/* Audit Logs */}
-          {adminRole === 'super_admin' && (
+          {/* Audit Logs (Super Admin Only) */}
+          {adminRole === 'super_admin' && currentUser.role === 'super_admin' && (
             <button
               onClick={() => handleSubRouteSwitch('audit_logs')}
               style={{
@@ -656,7 +656,15 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
 
         <ErrorBoundary key={activeSubRoute}>
           <div className="animate-fade">
-            {activeSubRoute === 'dashboard' && <AdminDashboard />}
+            {activeSubRoute === 'dashboard' && (
+              <AdminDashboard
+                onOpenAuditLogs={
+                  currentUser.role === 'super_admin' && adminRole === 'super_admin'
+                    ? () => handleSubRouteSwitch('audit_logs')
+                    : undefined
+                }
+              />
+            )}
             {activeSubRoute === 'devices' && <DeviceManager />}
             {activeSubRoute === 'accessories' && <AccessoryManager />}
             {activeSubRoute === 'banners' && <BannerManager />}

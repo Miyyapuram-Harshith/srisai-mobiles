@@ -1,19 +1,36 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import {
+  formatDiffSummary,
+  resolveAuditLogMeta,
+  AUDIT_ROLE_META,
+} from '../utils/auditDiff';
 import { 
   ShoppingBag, ShieldAlert, Award, TrendingUp, 
-  Smartphone, BarChart2, IndianRupee, Eye, DollarSign, Map, Clock,
-  MessageCircle, RefreshCw, CheckCircle2, Truck, Package
+  Smartphone, BarChart2, IndianRupee, Eye, Map, Clock,
+  MessageCircle, RefreshCw, Truck, Package, Lock, ArrowRight,
+  ChevronDown, ChevronUp, Search, ExternalLink
 } from 'lucide-react';
 
-export const AdminDashboard: React.FC = () => {
+interface AdminDashboardProps {
+  onOpenAuditLogs?: () => void;
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs }) => {
   const { 
     devices, accessories, orders, auditLogs, whatsAppAnalytics,
-    refetchOrders, refetchProducts, refetchAccessories, showToast 
+    refetchOrders, refetchProducts, refetchAccessories, refetchAuditLogs,
+    currentUser, adminRole, showToast 
   } = useApp();
+
+  const isSuperAdmin = currentUser?.role === 'super_admin' && adminRole === 'super_admin';
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastRefreshed, setLastRefreshed] = useState<string>(new Date().toLocaleTimeString('en-IN'));
+  const [opsRoleFilter, setOpsRoleFilter] = useState<string>('all');
+  const [opsModuleFilter, setOpsModuleFilter] = useState<string>('all');
+  const [opsSearch, setOpsSearch] = useState<string>('');
+  const [expandedOpsIds, setExpandedOpsIds] = useState<Record<string, boolean>>({});
 
   // Auto-refresh real-time data on mount
   useEffect(() => {
@@ -26,7 +43,8 @@ export const AdminDashboard: React.FC = () => {
       await Promise.allSettled([
         refetchOrders?.(),
         refetchProducts?.(),
-        refetchAccessories?.()
+        refetchAccessories?.(),
+        ...(isSuperAdmin ? [refetchAuditLogs?.()] : [])
       ]);
       setLastRefreshed(new Date().toLocaleTimeString('en-IN'));
       if (!silent) {
@@ -374,50 +392,189 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* 📋 LIVE AUDIT ACTIVITY FEED */}
-        <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Clock size={16} style={{ color: 'var(--primary)' }} />
-              <span>Recent Operational Actions</span>
-            </span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{auditLogs?.length || 0} entries</span>
-          </div>
-          
-          <div style={{
-            display: 'flex', flexDirection: 'column', gap: '8px', 
-            overflowY: 'auto', flex: 1, maxHeight: '140px',
-            scrollbarWidth: 'thin'
-          }}>
-            {auditLogs && auditLogs.length > 0 ? (
-              auditLogs.slice(0, 10).map((log) => (
-                <div 
-                  key={log.id}
-                  style={{
-                    backgroundColor: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-color)',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    fontSize: '11px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '2px'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold' }}>
-                    <span style={{ color: 'var(--primary)' }}>{log.adminName}</span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '9px' }}>{log.date} @ {log.time}</span>
-                  </div>
-                  <div style={{ color: 'var(--text-main)', marginTop: '2px' }}>{log.action}</div>
+        {/* 🔒 SUPER ADMIN ONLY: ADVANCED MULTI-ROLE OPERATIONAL ACTIONS FEED */}
+        {isSuperAdmin && (() => {
+          const allLogs = auditLogs || [];
+          const filteredOpsLogs = allLogs.filter(log => {
+            const meta = resolveAuditLogMeta(log);
+            if (opsRoleFilter !== 'all' && meta.roleKey !== opsRoleFilter) return false;
+            if (opsModuleFilter !== 'all' && meta.moduleKey !== opsModuleFilter) return false;
+            if (opsSearch.trim()) {
+              const q = opsSearch.trim().toLowerCase();
+              const hay = `${log.action} ${log.summary || ''} ${log.adminName} ${log.actorEmail || ''} ${log.entityLabel || ''} ${(log.changes || []).map(c => `${c.label} ${c.before} ${c.after}`).join(' ')}`.toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          });
+
+          const roleCountMap = allLogs.reduce((acc: Record<string, number>, l) => {
+            const rk = resolveAuditLogMeta(l).roleKey;
+            acc[rk] = (acc[rk] || 0) + 1;
+            return acc;
+          }, {});
+
+          const quickRoles = ['super_admin', 'manager', 'catalog_manager', 'order_manager', 'sales_staff', 'delivery_staff', 'support_agent'];
+
+          return (
+            <div className="glass-card ops-feed-card">
+              <div className="ops-feed-header">
+                <div className="ops-feed-title-row">
+                  <span className="ops-live-dot" aria-hidden="true" />
+                  <Clock size={16} style={{ color: 'var(--primary)' }} />
+                  <span className="ops-feed-title">Recent Operational Actions</span>
+                  <span className="audit-super-pill">
+                    <Lock size={10} />
+                    <span>Super Admin Only</span>
+                  </span>
                 </div>
-              ))
-            ) : (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '12px' }}>
-                No audit entries recorded in this session.
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 700 }}>
+                    {filteredOpsLogs.length}/{allLogs.length} events
+                  </span>
+                  {onOpenAuditLogs && (
+                    <button
+                      type="button"
+                      onClick={onOpenAuditLogs}
+                      className="btn-compact ops-console-btn"
+                    >
+                      <span>Full Console</span>
+                      <ExternalLink size={11} />
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        </div>
+
+              {/* Scrollable Role Filter Pills */}
+              <div className="ops-role-pills">
+                <button
+                  type="button"
+                  onClick={() => setOpsRoleFilter('all')}
+                  className={`ops-role-pill btn-compact${opsRoleFilter === 'all' ? ' is-active' : ''}`}
+                >
+                  All Roles ({allLogs.length})
+                </button>
+                {quickRoles.map(rk => {
+                  const meta = AUDIT_ROLE_META[rk];
+                  const count = roleCountMap[rk] || 0;
+                  return (
+                    <button
+                      key={rk}
+                      type="button"
+                      onClick={() => setOpsRoleFilter(opsRoleFilter === rk ? 'all' : rk)}
+                      className={`ops-role-pill btn-compact${opsRoleFilter === rk ? ' is-active' : ''}`}
+                    >
+                      {meta.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Search & Module Filter */}
+              <div className="ops-filter-row">
+                <div className="ops-search-wrap">
+                  <Search size={13} className="ops-search-icon" />
+                  <input
+                    type="text"
+                    className="input-field"
+                    value={opsSearch}
+                    onChange={(e) => setOpsSearch(e.target.value)}
+                    placeholder="Filter by staff, product, price/stock change..."
+                  />
+                </div>
+                <select
+                  value={opsModuleFilter}
+                  onChange={(e) => setOpsModuleFilter(e.target.value)}
+                  className="input-field ops-module-select"
+                  aria-label="Filter operational actions by module"
+                >
+                  <option value="all">All Modules</option>
+                  <option value="devices">Smartphones</option>
+                  <option value="orders">Orders &amp; Dispatch</option>
+                  <option value="banners">Banners</option>
+                  <option value="flash_sales">Flash Sales</option>
+                  <option value="accessories">Accessories</option>
+                  <option value="instagram">Instagram</option>
+                  <option value="staff">Staff &amp; Roles</option>
+                  <option value="communications">Comms &amp; Store</option>
+                </select>
+              </div>
+
+              {/* Interactive Timeline Feed */}
+              <div className="ops-feed-scroll">
+                {filteredOpsLogs.length > 0 ? (
+                  filteredOpsLogs.slice(0, 25).map(log => {
+                    const meta = resolveAuditLogMeta(log);
+                    const hasDiffs = Boolean(log.changes && log.changes.length > 0);
+                    const expanded = Boolean(expandedOpsIds[log.id]);
+                    return (
+                      <div key={log.id} className={`ops-event-item sev-${meta.severityKey}`}>
+                        <div className="ops-event-top">
+                          <div className="ops-event-badges">
+                            <span
+                              className="audit-role-badge"
+                              style={{ color: meta.role.color, backgroundColor: meta.role.bg }}
+                            >
+                              {meta.role.label}
+                            </span>
+                            <strong className="ops-event-actor">{log.adminName}</strong>
+                            <span
+                              className="audit-role-badge"
+                              style={{ color: meta.moduleMeta.color, backgroundColor: meta.moduleMeta.bg }}
+                            >
+                              {meta.moduleMeta.label}
+                            </span>
+                          </div>
+                          <span className="ops-event-time">{log.date} • {log.time}</span>
+                        </div>
+
+                        <div className="ops-event-action">{log.action}</div>
+
+                        {(log.summary || hasDiffs) && (
+                          <div className="ops-event-summary">
+                            {log.summary || formatDiffSummary(log.changes || [])}
+                          </div>
+                        )}
+
+                        {hasDiffs && (
+                          <div style={{ marginTop: '4px' }}>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedOpsIds(prev => ({ ...prev, [log.id]: !prev[log.id] }))}
+                              className="btn-compact audit-expand-btn"
+                            >
+                              <span>
+                                {expanded
+                                  ? 'Hide field diffs'
+                                  : `View ${log.changes!.length} exact change${log.changes!.length === 1 ? '' : 's'}`}
+                              </span>
+                              {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                            </button>
+                            {expanded && (
+                              <div className="audit-diff-panel" style={{ marginTop: '6px' }}>
+                                {log.changes!.map((diff, idx) => (
+                                  <div key={`${log.id}-d-${idx}`} className="audit-diff-row">
+                                    <span className="audit-diff-field">{diff.label}</span>
+                                    <span className="audit-diff-before">{diff.before}</span>
+                                    <ArrowRight size={11} className="audit-diff-arrow" />
+                                    <span className="audit-diff-after">{diff.after}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                    No operational actions match this role/module filter.
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
       </div>
 
