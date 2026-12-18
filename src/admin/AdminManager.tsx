@@ -157,31 +157,98 @@ export const AdminManager: React.FC = () => {
 
     setLocalAdmins(prev => [...prev, newAdmin]);
     setSuccess(`Account appointed for ${cleanEmail} with role: ${ROLE_DEFINITIONS[selectedRole].title}. Click Save Changes to commit.`);
-    addAuditLog(`Appointed new employee account ${cleanEmail} (${ROLE_DEFINITIONS[selectedRole].title})`, currentUser?.name || 'Super Admin');
+    addAuditLog(
+      `Appointed employee ${cleanEmail} as ${ROLE_DEFINITIONS[selectedRole].title}`,
+      currentUser?.name || currentUser?.email || 'Super Admin',
+      {
+        actorRole: 'super_admin',
+        module: 'staff',
+        entityType: 'staff_user',
+        entityId: cleanEmail,
+        entityLabel: `${name.trim()} (${cleanEmail})`,
+        severity: 'critical',
+        changes: [
+          { field: 'role', label: 'Assigned Role', before: 'None', after: ROLE_DEFINITIONS[selectedRole].title },
+          { field: 'enabled', label: 'Account Status', before: 'None', after: 'Enabled' },
+        ],
+      }
+    );
     setEmail('');
     setName('');
   };
 
   const handleRoleChange = (targetEmail: string, newRole: any) => {
+    const targetAdmin = localAdmins.find(a => a.email.toLowerCase() === targetEmail.toLowerCase());
     setLocalAdmins(prev => 
       prev.map(a => a.email.toLowerCase() === targetEmail.toLowerCase() ? { ...a, role: newRole } : a)
     );
-    addAuditLog(`Changed role of ${targetEmail} to ${ROLE_DEFINITIONS[newRole]?.title || newRole}`, currentUser?.name || 'Super Admin');
+    addAuditLog(
+      `Changed role of ${targetEmail} to ${ROLE_DEFINITIONS[newRole]?.title || newRole}`,
+      currentUser?.name || currentUser?.email || 'Super Admin',
+      {
+        actorRole: 'super_admin',
+        module: 'staff',
+        entityType: 'staff_user',
+        entityId: targetEmail,
+        entityLabel: targetEmail,
+        severity: 'critical',
+        changes: [
+          {
+            field: 'role',
+            label: 'Permission Role',
+            before: targetAdmin ? (ROLE_DEFINITIONS[targetAdmin.role]?.title || targetAdmin.role) : 'Unknown',
+            after: ROLE_DEFINITIONS[newRole]?.title || newRole,
+          },
+        ],
+      }
+    );
   };
 
   const handleToggleAdminState = (targetEmail: string) => {
+    const targetAdmin = localAdmins.find(a => a.email.toLowerCase() === targetEmail.toLowerCase());
+    const nextEnabled = targetAdmin ? !targetAdmin.enabled : true;
     setLocalAdmins(prev => 
       prev.map(a => a.email.toLowerCase() === targetEmail.toLowerCase() ? { ...a, enabled: !a.enabled } : a)
+    );
+    addAuditLog(
+      `${nextEnabled ? 'Enabled' : 'Disabled'} employee access for ${targetEmail}`,
+      currentUser?.name || currentUser?.email || 'Super Admin',
+      {
+        actorRole: 'super_admin',
+        module: 'staff',
+        entityType: 'staff_user',
+        entityId: targetEmail,
+        entityLabel: targetEmail,
+        severity: 'critical',
+        changes: [
+          { field: 'enabled', label: 'Portal Access', before: nextEnabled ? 'Disabled' : 'Enabled', after: nextEnabled ? 'Enabled' : 'Disabled' },
+        ],
+      }
     );
   };
 
   const handleRemoveAdmin = (targetEmail: string) => {
     if (window.confirm(`Are you sure you want to delete employee/admin account ${targetEmail}?`)) {
+      const targetAdmin = localAdmins.find(a => a.email.toLowerCase() === targetEmail.toLowerCase());
       setLocalAdmins(prev => prev.filter(a => a.email.toLowerCase() !== targetEmail.toLowerCase()));
       if (admins.some(a => a.email.toLowerCase() === targetEmail.toLowerCase())) {
         setDeletedAdminEmails(prev => [...prev, targetEmail]);
       }
-      addAuditLog(`Removed employee/admin account: ${targetEmail}`, currentUser?.name || 'Super Admin');
+      addAuditLog(
+        `Removed employee account: ${targetEmail}`,
+        currentUser?.name || currentUser?.email || 'Super Admin',
+        {
+          actorRole: 'super_admin',
+          module: 'staff',
+          entityType: 'staff_user',
+          entityId: targetEmail,
+          entityLabel: targetEmail,
+          severity: 'critical',
+          changes: targetAdmin
+            ? [{ field: 'role', label: 'Previous Role', before: ROLE_DEFINITIONS[targetAdmin.role]?.title || targetAdmin.role, after: 'Deleted' }]
+            : [],
+        }
+      );
     }
   };
 

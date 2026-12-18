@@ -7,6 +7,19 @@ import {
   Copy, Edit3, Power, Clock, ExternalLink, Image as ImageIcon
 } from 'lucide-react';
 import { BannerEditorModal } from './BannerEditorModal';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
+
+const BANNER_DIFF_FIELDS: DiffFieldSpec<Banner>[] = [
+  { key: 'title', label: 'Title' },
+  { key: 'subtitle', label: 'Subtitle' },
+  { key: 'active', label: 'Active' },
+  { key: 'priority', label: 'Slide Order' },
+  { key: 'redirect_link', label: 'Redirect Link' },
+  { key: 'start_date', label: 'Start Time' },
+  { key: 'end_date', label: 'End Time' },
+  { key: 'slideshow_timer', label: 'Timer (sec)' },
+  { key: 'image_url', label: 'Banner Image', summarizeDataUrl: true },
+];
 
 type BannerFilterStatus = 'all' | 'active' | 'scheduled' | 'expired' | 'disabled';
 
@@ -61,7 +74,7 @@ const getBannerStatus = (b: Banner): { key: Exclude<BannerFilterStatus, 'all'>; 
 };
 
 export const BannerManager: React.FC = () => {
-  const { banners, devices, showToast, registerUnsavedChanges, refetchBanners } = useApp();
+  const { banners, devices, showToast, registerUnsavedChanges, refetchBanners, addAuditLog, currentUser, adminRole } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBanner, setEditingBanner] = useState<Banner | null>(null);
   const [statusFilter, setStatusFilter] = useState<BannerFilterStatus>('all');
@@ -140,11 +153,36 @@ export const BannerManager: React.FC = () => {
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const origMap = new Map(banners.map((b, idx) => [b.id, normalizeBannerForDiff(b, idx)]));
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
+
       for (const id of deletedBannerIds) {
+        const deletedObj = origMap.get(id);
         await api.delete(`/api/banners/${encodeURIComponent(id)}`);
+        addAuditLog(
+          `Deleted Banner Slide: ${deletedObj?.title || id}`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'banners',
+            entityType: 'banner',
+            entityId: id,
+            entityLabel: deletedObj?.title || id,
+            severity: 'critical',
+            changes: [{ field: 'active', label: 'Slide', before: deletedObj?.title || id, after: 'Deleted' }],
+          }
+        );
       }
 
       for (const [index, b] of localBanners.entries()) {
+        const normalizedLocal = normalizeBannerForDiff(b, index);
+        const orig = origMap.get(b.id);
+        const isCreated = b.id.startsWith('banner-temp-') || !orig;
+
+        if (!isCreated && JSON.stringify(normalizedLocal) === JSON.stringify(orig)) {
+          continue;
+        }
+
         const dbBanner = {
           title: b.title,
           subtitle: b.subtitle || b.title,
@@ -157,10 +195,42 @@ export const BannerManager: React.FC = () => {
           slideshow_timer: b.slideshow_timer,
         };
 
-        if (b.id.startsWith('banner-temp-')) {
+        if (isCreated) {
           await api.post('/api/banners', dbBanner);
+          addAuditLog(
+            `Added Hero Banner: ${b.title || 'Untitled Banner'}`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'banners',
+              entityType: 'banner',
+              entityId: b.id,
+              entityLabel: b.title || 'Banner Slide',
+              severity: 'info',
+              summary: `Slide #${index + 1} • ${b.active ? 'Active' : 'Paused'}`,
+              changes: [
+                { field: 'title', label: 'Title', before: 'New', after: b.title || 'Untitled' },
+                { field: 'priority', label: 'Slide Order', before: 'New', after: `#${index + 1}` },
+              ],
+            }
+          );
         } else {
           await api.put(`/api/banners/${encodeURIComponent(b.id)}`, dbBanner);
+          const diffs = computeFieldDiffs(orig as Banner, normalizedLocal as Banner, BANNER_DIFF_FIELDS);
+          addAuditLog(
+            `Updated Hero Banner: ${b.title || b.id} (${diffs.length} change${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'banners',
+              entityType: 'banner',
+              entityId: b.id,
+              entityLabel: b.title || b.id,
+              severity: diffs.some(df => df.field === 'active') ? 'warning' : 'info',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
         }
       }
 

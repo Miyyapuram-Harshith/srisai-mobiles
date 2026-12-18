@@ -3,6 +3,17 @@ import { useApp } from '../context/AppContext';
 import { FlashSale } from '../types';
 import { Plus, Trash, X, Calendar, Flame, AlertCircle, Save } from 'lucide-react';
 import { api } from '../lib/api-client';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
+
+const FLASH_SALE_DIFF_FIELDS: DiffFieldSpec<FlashSale>[] = [
+  { key: 'deviceId', label: 'Device ID' },
+  { key: 'discountPercentage', label: 'Discount %' },
+  { key: 'stockLimit', label: 'Promo Stock Cap' },
+  { key: 'soldCount', label: 'Sold Count' },
+  { key: 'startTime', label: 'Start Time' },
+  { key: 'endTime', label: 'End Time' },
+  { key: 'enabled', label: 'Enabled' },
+];
 
 // Helper to format Date into local YYYY-MM-DDTHH:mm for datetime-local input
 const toLocalDatetime = (dateInput: string | Date | number): string => {
@@ -18,7 +29,7 @@ const toLocalDatetime = (dateInput: string | Date | number): string => {
 };
 
 export const FlashSaleManager: React.FC = () => {
-  const { flashSales, devices, showToast, registerUnsavedChanges, refetchFlashSales } = useApp();
+  const { flashSales, devices, showToast, registerUnsavedChanges, refetchFlashSales, addAuditLog, currentUser, adminRole } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSale, setEditingSale] = useState<FlashSale | null>(null);
 
@@ -195,13 +206,39 @@ export const FlashSaleManager: React.FC = () => {
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const origMap = new Map(flashSales.map(fs => [fs.id, fs]));
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
+      const resolveDeviceName = (devId: string) => {
+        const d = devices.find(x => x.id === devId);
+        return d ? `${d.brand} ${d.modelName}` : devId;
+      };
+
       // 1. Delete
       for (const id of deletedSaleIds) {
+        const deletedSale = origMap.get(id);
         await api.delete(`/api/flash-sales/${encodeURIComponent(id)}`);
+        addAuditLog(
+          `Deleted Flash Sale Campaign: ${deletedSale ? resolveDeviceName(deletedSale.deviceId) : id}`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'flash_sales',
+            entityType: 'flash_sale',
+            entityId: id,
+            entityLabel: deletedSale ? resolveDeviceName(deletedSale.deviceId) : id,
+            severity: 'critical',
+            changes: [{ field: 'enabled', label: 'Campaign', before: `${deletedSale?.discountPercentage || 0}% OFF`, after: 'Deleted' }],
+          }
+        );
       }
       
       // 2. Insert/Update
       for (const fs of localSales) {
+        const orig = origMap.get(fs.id);
+        const isCreated = fs.id.startsWith('fs-temp-') || !orig;
+        if (!isCreated && JSON.stringify(fs) === JSON.stringify(orig)) continue;
+
+        const label = resolveDeviceName(fs.deviceId);
         const dbSale = {
           device_id: fs.deviceId,
           product_id: fs.deviceId,
@@ -213,10 +250,42 @@ export const FlashSaleManager: React.FC = () => {
           sold_count: fs.soldCount
         };
         
-        if (fs.id.startsWith('fs-temp-')) {
+        if (isCreated) {
           await api.post('/api/flash-sales', dbSale);
+          addAuditLog(
+            `Created Flash Sale: ${label} (${fs.discountPercentage}% OFF)`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'flash_sales',
+              entityType: 'flash_sale',
+              entityId: fs.id,
+              entityLabel: label,
+              severity: 'warning',
+              summary: `${fs.discountPercentage}% OFF • Limit ${fs.stockLimit}`,
+              changes: [
+                { field: 'discountPercentage', label: 'Discount %', before: 'New', after: `${fs.discountPercentage}%` },
+                { field: 'enabled', label: 'Enabled', before: 'New', after: fs.enabled ? 'Yes' : 'No' },
+              ],
+            }
+          );
         } else {
           await api.put(`/api/flash-sales/${encodeURIComponent(fs.id)}`, dbSale);
+          const diffs = computeFieldDiffs(orig, fs, FLASH_SALE_DIFF_FIELDS);
+          addAuditLog(
+            `Updated Flash Sale: ${label} (${diffs.length} change${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'flash_sales',
+              entityType: 'flash_sale',
+              entityId: fs.id,
+              entityLabel: label,
+              severity: 'warning',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
         }
       }
       

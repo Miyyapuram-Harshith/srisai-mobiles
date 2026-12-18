@@ -3,6 +3,29 @@ import { useApp } from '../context/AppContext';
 import { Order, OrderStatus, Address } from '../types';
 import { mapOrderToDbOrder } from '../lib/mappers';
 import { api } from '../lib/api-client';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
+
+const ORDER_DIFF_FIELDS: DiffFieldSpec<Order>[] = [
+  { key: 'status', label: 'Order Status' },
+  { key: 'paymentStatus', label: 'Payment Status' },
+  { key: 'paymentMethod', label: 'Payment Method' },
+  { key: 'transactionId', label: 'Transaction ID' },
+  { key: 'deliveryPartner', label: 'Delivery Partner' },
+  { key: 'deliveryExecutiveName', label: 'Delivery Executive' },
+  { key: 'deliveryExecutivePhone', label: 'Exec Phone' },
+  { key: 'trackingNumber', label: 'Tracking No.' },
+  { key: 'estimatedDeliveryDate', label: 'Est. Delivery' },
+  { key: 'actualDeliveryDate', label: 'Actual Delivery' },
+  { key: 'pickupDate', label: 'Pickup Date' },
+  { key: 'pickupTime', label: 'Pickup Time' },
+  { key: 'collectedBy', label: 'Collected By' },
+  { key: 'assignedStaff', label: 'Assigned Staff' },
+  { key: 'returnApprovalStatus', label: 'Return Approval' },
+  { key: 'refundAmount', label: 'Refund Amount', currency: true },
+  { key: 'refundMethod', label: 'Refund Method' },
+  { key: 'internalNotes', label: 'Internal Notes' },
+  { key: 'callLogs', label: 'Call Logs' },
+];
 import { 
   Search, Copy, Check, Eye, Trash2, ArrowUpDown, ChevronLeft, ChevronRight, 
   Download, Printer, Send, MessageCircle, FileText, Landmark, Clock, 
@@ -145,14 +168,35 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
       const modifiedOrders = localOrders.filter(lo => {
         const co = contextOrders.find(o => o.id === lo.id);
         return JSON.stringify(lo) !== JSON.stringify(co);
       });
       
       for (const o of modifiedOrders) {
+        const orig = contextOrders.find(co => co.id === o.id);
         const dbOrder = mapOrderToDbOrder(o);
         await api.put(`/api/orders/${encodeURIComponent(o.id)}`, dbOrder);
+
+        if (orig) {
+          const diffs = computeFieldDiffs(orig, o, ORDER_DIFF_FIELDS);
+          const isCritical = diffs.some(df => ['refundAmount', 'status'].includes(df.field) && (df.after === 'cancelled' || df.field === 'refundAmount'));
+          addAuditLog(
+            `Updated Order ${o.id} (${diffs.length} change${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'orders',
+              entityType: 'order',
+              entityId: o.id,
+              entityLabel: `${o.id} (${o.customerName})`,
+              severity: isCritical ? 'critical' : 'warning',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
+        }
       }
       
       await refetchOrders();

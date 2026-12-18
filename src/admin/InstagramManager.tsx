@@ -4,6 +4,32 @@ import { InstagramPost, InstagramSettings } from '../types';
 import { api, ApiClientError } from '../lib/api-client';
 import { BannerImageCropper } from './BannerImageCropper';
 import { compressImageSource, estimateDataUrlBytes, formatByteSize, optimizeImageFile } from '../utils/bannerImageUtils';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
+
+const IG_POST_DIFF_FIELDS: DiffFieldSpec<InstagramPost>[] = [
+  { key: 'url', label: 'Post URL' },
+  { key: 'type', label: 'Type' },
+  { key: 'position', label: 'Position' },
+  { key: 'displayOrder', label: 'Order' },
+  { key: 'isFeatured', label: 'Featured' },
+  { key: 'isActive', label: 'Active' },
+  { key: 'customTitle', label: 'Title' },
+  { key: 'customDescription', label: 'Description' },
+  { key: 'expiryDate', label: 'Expiry Date' },
+  { key: 'thumbnailUrl', label: 'Thumbnail', summarizeDataUrl: true },
+];
+
+const IG_SETTINGS_DIFF_FIELDS: DiffFieldSpec<InstagramSettings>[] = [
+  { key: 'showSection', label: 'Show Section' },
+  { key: 'sectionTitle', label: 'Section Title' },
+  { key: 'sectionSubtitle', label: 'Subtitle' },
+  { key: 'postsCount', label: 'Posts Limit' },
+  { key: 'layout', label: 'Layout' },
+  { key: 'autoSlide', label: 'Auto Slide' },
+  { key: 'autoSlideInterval', label: 'Slide Interval' },
+  { key: 'showFollowButton', label: 'Show Follow Button' },
+  { key: 'showSectionTitle', label: 'Show Heading' },
+];
 import {
   Plus, Trash2, Edit, Eye, EyeOff, Star, ExternalLink,
   Image, GripVertical, Camera, X, Check, Upload, RefreshCw, Crop,
@@ -39,8 +65,9 @@ const positionLabels: Record<InstagramPost['position'], string> = {
 };
 
 export const InstagramManager: React.FC = () => {
-  const { 
-    instagramPosts, instagramSettings, showToast, registerUnsavedChanges, refetchInstagram, refetchSettings
+  const {
+    instagramPosts, instagramSettings, showToast, registerUnsavedChanges, refetchInstagram, refetchSettings,
+    addAuditLog, currentUser, adminRole
   } = useApp();
 
   const [showForm, setShowForm] = useState(false);
@@ -439,15 +466,53 @@ export const InstagramManager: React.FC = () => {
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
+      const origMap = new Map(instagramPosts.map(p => [p.id, p]));
+      const settingsDiffs = computeFieldDiffs(instagramSettings, currentSettingsObj, IG_SETTINGS_DIFF_FIELDS);
+
       await api.put('/api/settings', {
         instagram_settings: currentSettingsObj
       });
 
+      if (settingsDiffs.length > 0) {
+        addAuditLog(
+          `Updated Instagram Section Settings (${settingsDiffs.length} change${settingsDiffs.length === 1 ? '' : 's'})`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'instagram',
+            entityType: 'instagram_settings',
+            entityLabel: 'Instagram Section Config',
+            severity: 'info',
+            summary: formatDiffSummary(settingsDiffs),
+            changes: settingsDiffs,
+          }
+        );
+      }
+
       for (const id of deletedPostIds) {
+        const deletedPost = origMap.get(id);
         await api.delete(`/api/instagram-posts/${encodeURIComponent(id)}`);
+        addAuditLog(
+          `Deleted Instagram Post: ${deletedPost?.customTitle || deletedPost?.url || id}`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'instagram',
+            entityType: 'instagram_post',
+            entityId: id,
+            entityLabel: deletedPost?.customTitle || id,
+            severity: 'critical',
+            changes: [{ field: 'url', label: 'Instagram Post', before: deletedPost?.url || id, after: 'Deleted' }],
+          }
+        );
       }
 
       for (const p of localPosts) {
+        const orig = origMap.get(p.id);
+        const isCreated = p.id.startsWith('ig-temp-') || !orig;
+        if (!isCreated && JSON.stringify(p) === JSON.stringify(orig)) continue;
+
         const dbPost = {
           url: p.url,
           type: p.type,
@@ -463,10 +528,38 @@ export const InstagramManager: React.FC = () => {
           clicks: p.clicks || 0
         };
         
-        if (p.id.startsWith('ig-temp-')) {
+        if (isCreated) {
           await api.post('/api/instagram-posts', dbPost);
+          addAuditLog(
+            `Added Instagram ${p.type.toUpperCase()}: ${p.customTitle || p.url}`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'instagram',
+              entityType: 'instagram_post',
+              entityId: p.id,
+              entityLabel: p.customTitle || p.url,
+              severity: 'info',
+              changes: [{ field: 'position', label: 'Display Position', before: 'New', after: p.position }],
+            }
+          );
         } else {
           await api.put(`/api/instagram-posts/${encodeURIComponent(p.id)}`, dbPost);
+          const diffs = computeFieldDiffs(orig, p, IG_POST_DIFF_FIELDS);
+          addAuditLog(
+            `Updated Instagram Post: ${p.customTitle || p.id} (${diffs.length} change${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'instagram',
+              entityType: 'instagram_post',
+              entityId: p.id,
+              entityLabel: p.customTitle || p.id,
+              severity: 'info',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
         }
       }
 

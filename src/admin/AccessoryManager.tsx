@@ -3,13 +3,29 @@ import { useApp } from '../context/AppContext';
 import { Accessory } from '../types';
 import { mapAccessoryToDbAccessory } from '../lib/mappers';
 import { api } from '../lib/api-client';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
 import { 
   Plus, Edit2, Copy, Trash2, X, Tag, AlertTriangle, 
   Layers, Save, CheckSquare, Square, Eye, EyeOff, Upload, Search, Laptop, Smartphone
 } from 'lucide-react';
 
+const ACCESSORY_DIFF_FIELDS: DiffFieldSpec<Accessory>[] = [
+  { key: 'category', label: 'Category' },
+  { key: 'brand', label: 'Brand' },
+  { key: 'name', label: 'Accessory Name' },
+  { key: 'price', label: 'MRP', currency: true },
+  { key: 'offerPrice', label: 'Offer Price', currency: true },
+  { key: 'stockCount', label: 'Stock Count' },
+  { key: 'status', label: 'Status' },
+  { key: 'colors', label: 'Colors' },
+  { key: 'images', label: 'Photos', summarizeDataUrl: true },
+  { key: 'features', label: 'Features' },
+  { key: 'description', label: 'Description' },
+  { key: 'specifications', label: 'Specifications' },
+];
+
 export const AccessoryManager: React.FC = () => {
-  const { accessories, showToast, registerUnsavedChanges, refetchAccessories } = useApp();
+  const { accessories, showToast, registerUnsavedChanges, refetchAccessories, addAuditLog, currentUser, adminRole } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingAccessory, setEditingAccessory] = useState<Accessory | null>(null);
 
@@ -68,21 +84,75 @@ export const AccessoryManager: React.FC = () => {
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const origMap = new Map(accessories.map(x => [x.id, x]));
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
+
       // 1. Delete removed accessories
       for (const id of deletedAccessoryIds) {
+        const deletedObj = origMap.get(id);
         await api.delete(`/api/accessories/${encodeURIComponent(id)}`);
+        addAuditLog(
+          `Deleted Accessory: ${deletedObj ? `${deletedObj.brand} ${deletedObj.name}` : id}`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'accessories',
+            entityType: 'accessory',
+            entityId: id,
+            entityLabel: deletedObj ? `${deletedObj.brand} ${deletedObj.name}` : id,
+            severity: 'critical',
+            changes: deletedObj
+              ? [{ field: 'status', label: 'Accessory Entry', before: deletedObj.name, after: 'Deleted' }]
+              : [],
+          }
+        );
       }
       
-      // 2. Save/insert/update local accessories
+      // 2. Save/insert/update modified or new accessories
       for (const a of localAccessories) {
+        const orig = origMap.get(a.id);
+        const isCreated = !orig || a.id.includes('-temp-') || a.id.startsWith('acc-temp-');
+        if (!isCreated && JSON.stringify(a) === JSON.stringify(orig)) continue;
+
         const dbAcc = mapAccessoryToDbAccessory(a);
         dbAcc.status = a.stockCount > 0 ? 'available' : 'out_of_stock';
         
-        const exists = accessories.some(x => x.id === a.id);
-        if (!exists || a.id.includes('-temp-') || a.id.startsWith('acc-temp-')) {
+        if (isCreated) {
           await api.post('/api/accessories', dbAcc);
+          addAuditLog(
+            `Added Accessory: ${a.brand} ${a.name}`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'accessories',
+              entityType: 'accessory',
+              entityId: a.id,
+              entityLabel: `${a.brand} ${a.name}`,
+              severity: 'info',
+              summary: `Offer ₹${a.offerPrice.toLocaleString('en-IN')} • Stock ${a.stockCount}`,
+              changes: [
+                { field: 'offerPrice', label: 'Offer Price', before: 'New', after: `₹${a.offerPrice.toLocaleString('en-IN')}` },
+                { field: 'stockCount', label: 'Stock Count', before: 'New', after: String(a.stockCount) },
+              ],
+            }
+          );
         } else {
           await api.put(`/api/accessories/${encodeURIComponent(a.id)}`, dbAcc);
+          const diffs = computeFieldDiffs(orig, a, ACCESSORY_DIFF_FIELDS);
+          addAuditLog(
+            `Updated Accessory: ${a.brand} ${a.name} (${diffs.length} field${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'accessories',
+              entityType: 'accessory',
+              entityId: a.id,
+              entityLabel: `${a.brand} ${a.name}`,
+              severity: diffs.some(df => ['price', 'offerPrice', 'stockCount'].includes(df.field)) ? 'warning' : 'info',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
         }
       }
       

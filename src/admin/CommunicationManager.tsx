@@ -2,11 +2,39 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { MessageCircle, Settings, Clock, BarChart2, ShieldCheck, MapPin, Upload, RefreshCw, Smartphone, Save } from 'lucide-react';
 import { WhatsAppSettings } from '../types';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
+
+const STORE_SETTINGS_DIFF_FIELDS: DiffFieldSpec<{
+  storeName: string;
+  storeAddress: string;
+  storePhone: string;
+  whatsappNumber: string;
+  defaultGreeting: string;
+}>[] = [
+  { key: 'storeName', label: 'Store Name' },
+  { key: 'storeAddress', label: 'Store Address' },
+  { key: 'storePhone', label: 'Store Phone' },
+  { key: 'whatsappNumber', label: 'WhatsApp Number' },
+  { key: 'defaultGreeting', label: 'Default Greeting' },
+];
+
+const WA_SETTINGS_DIFF_FIELDS: DiffFieldSpec<WhatsAppSettings>[] = [
+  { key: 'enabled', label: 'WhatsApp Widget' },
+  { key: 'salesNumber', label: 'Sales Number' },
+  { key: 'supportNumber', label: 'Support Number' },
+  { key: 'warrantyNumber', label: 'Warranty Number' },
+  { key: 'usedPhonesNumber', label: 'Used Phones Number' },
+  { key: 'position', label: 'Widget Corner' },
+  { key: 'openingTime', label: 'Opening Time' },
+  { key: 'closingTime', label: 'Closing Time' },
+  { key: 'workingDays', label: 'Working Days' },
+  { key: 'customIcon', label: 'Widget Icon', summarizeDataUrl: true },
+];
 
 export const CommunicationManager: React.FC = () => {
   const { 
     whatsAppSettings, setWhatsAppSettings, storeSettings, saveAllSettings, instagramSettings,
-    whatsAppAnalytics, clearWhatsAppAnalytics, devices, addAuditLog, currentUser, showToast, registerUnsavedChanges
+    whatsAppAnalytics, clearWhatsAppAnalytics, devices, addAuditLog, currentUser, adminRole, showToast, registerUnsavedChanges
   } = useApp();
 
   // Store Settings States
@@ -177,8 +205,24 @@ export const CommunicationManager: React.FC = () => {
   const handleSaveChanges = async () => {
     setSaveStatus('saving');
     try {
+      const storeDiffs = computeFieldDiffs(storeSettings, localStoreSettings, STORE_SETTINGS_DIFF_FIELDS);
+      const waDiffs = computeFieldDiffs(whatsAppSettings, localWhatsAppSettings, WA_SETTINGS_DIFF_FIELDS);
+      const allDiffs = [...storeDiffs, ...waDiffs];
+
       await saveAllSettings(localStoreSettings, localWhatsAppSettings, instagramSettings);
-      addAuditLog('Updated WhatsApp Communication & Store details configurations', currentUser?.name || 'Admin');
+      addAuditLog(
+        `Updated Communication & Store Settings (${allDiffs.length} field${allDiffs.length === 1 ? '' : 's'})`,
+        currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin',
+        {
+          actorRole: adminRole,
+          module: 'communications',
+          entityType: 'store_settings',
+          entityLabel: 'WhatsApp & Store Config',
+          severity: 'warning',
+          summary: formatDiffSummary(allDiffs),
+          changes: allDiffs,
+        }
+      );
       setSaveStatus('saved');
       registerUnsavedChanges('communications', false);
       setTimeout(() => setSaveStatus('idle'), 3000);

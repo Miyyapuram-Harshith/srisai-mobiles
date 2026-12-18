@@ -4,10 +4,40 @@ import { Device, DeviceType } from '../types';
 import { mapDeviceToDbProduct } from '../lib/mappers';
 import { api } from '../lib/api-client';
 import { DeviceEditorModal } from './DeviceEditorModal';
+import { computeFieldDiffs, DiffFieldSpec, formatDiffSummary } from '../utils/auditDiff';
 import { Plus, Edit2, Copy, Trash2, Search, Smartphone } from 'lucide-react';
 
+const DEVICE_DIFF_FIELDS: DiffFieldSpec<Device>[] = [
+  { key: 'brand', label: 'Brand' },
+  { key: 'modelName', label: 'Model' },
+  { key: 'variant', label: 'Variant' },
+  { key: 'deviceType', label: 'Classification' },
+  { key: 'price', label: 'MRP', currency: true },
+  { key: 'offerPrice', label: 'Offer Price', currency: true },
+  { key: 'stockCount', label: 'Stock Count' },
+  { key: 'status', label: 'Stock Status' },
+  { key: 'ram', label: 'RAM' },
+  { key: 'storage', label: 'Storage' },
+  { key: 'processor', label: 'Processor' },
+  { key: 'display', label: 'Display' },
+  { key: 'battery', label: 'Battery' },
+  { key: 'charging', label: 'Charging' },
+  { key: 'cameras', label: 'Cameras' },
+  { key: 'warranty', label: 'Warranty' },
+  { key: 'colors', label: 'Colors' },
+  { key: 'images', label: 'Photos', summarizeDataUrl: true },
+  { key: 'features', label: 'Features' },
+  { key: 'description', label: 'Description' },
+  { key: 'batteryHealth', label: 'Battery Health %' },
+  { key: 'deviceConditionGrade', label: 'Condition Grade' },
+  { key: 'networkLockStatus', label: 'Network Lock' },
+  { key: 'repairHistory', label: 'Repair History' },
+  { key: 'qualityCheckStatus', label: 'QC Tests' },
+  { key: 'sellerNotes', label: 'Seller Notes' },
+];
+
 export const DeviceManager: React.FC = () => {
-  const { devices, showToast, registerUnsavedChanges, refetchProducts } = useApp();
+  const { devices, showToast, registerUnsavedChanges, refetchProducts, addAuditLog, currentUser, adminRole } = useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
 
@@ -123,10 +153,28 @@ export const DeviceManager: React.FC = () => {
     setSaveStatus('saving');
     try {
       const origMap = new Map(devices.map(d => [d.id, d]));
+      const actorName = currentUser?.name || currentUser?.email?.split('@')[0] || 'Admin';
 
       // 1. Delete removed devices
       for (const id of deletedDeviceIds) {
+        const deletedObj = origMap.get(id);
         await api.delete(`/api/products/${encodeURIComponent(id)}`);
+        addAuditLog(
+          `Deleted Smartphone: ${deletedObj ? `${deletedObj.brand} ${deletedObj.modelName}` : id}`,
+          actorName,
+          {
+            actorRole: adminRole,
+            module: 'devices',
+            entityType: 'device',
+            entityId: id,
+            entityLabel: deletedObj ? `${deletedObj.brand} ${deletedObj.modelName}` : id,
+            severity: 'critical',
+            summary: deletedObj ? `Removed MRP ₹${deletedObj.price.toLocaleString('en-IN')} • Stock ${deletedObj.stockCount}` : 'Deleted smartphone entry',
+            changes: deletedObj
+              ? [{ field: 'status', label: 'Catalog Entry', before: `${deletedObj.brand} ${deletedObj.modelName}`, after: 'Deleted' }]
+              : [],
+          }
+        );
       }
 
       // 2. Only insert added devices or update modified devices (avoids rewriting untouched rows)
@@ -142,8 +190,42 @@ export const DeviceManager: React.FC = () => {
 
         if (isCreated) {
           await api.post('/api/products', dbProduct);
+          addAuditLog(
+            `Added Smartphone: ${d.brand} ${d.modelName} (${d.variant})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'devices',
+              entityType: 'device',
+              entityId: d.id,
+              entityLabel: `${d.brand} ${d.modelName}`,
+              severity: 'info',
+              summary: `MRP ₹${d.price.toLocaleString('en-IN')} • Offer ₹${d.offerPrice.toLocaleString('en-IN')} • Stock ${d.stockCount}`,
+              changes: [
+                { field: 'offerPrice', label: 'Offer Price', before: 'New', after: `₹${d.offerPrice.toLocaleString('en-IN')}` },
+                { field: 'stockCount', label: 'Stock Count', before: 'New', after: String(d.stockCount) },
+                { field: 'deviceType', label: 'Condition', before: 'New', after: d.deviceType },
+              ],
+            }
+          );
         } else {
           await api.put(`/api/products/${encodeURIComponent(d.id)}`, dbProduct);
+          const diffs = computeFieldDiffs(orig, d, DEVICE_DIFF_FIELDS);
+          const hasPriceOrStockChange = diffs.some(df => ['price', 'offerPrice', 'stockCount'].includes(df.field));
+          addAuditLog(
+            `Updated Smartphone: ${d.brand} ${d.modelName} (${diffs.length} field${diffs.length === 1 ? '' : 's'})`,
+            actorName,
+            {
+              actorRole: adminRole,
+              module: 'devices',
+              entityType: 'device',
+              entityId: d.id,
+              entityLabel: `${d.brand} ${d.modelName}`,
+              severity: hasPriceOrStockChange ? 'warning' : 'info',
+              summary: formatDiffSummary(diffs),
+              changes: diffs,
+            }
+          );
         }
       }
 
