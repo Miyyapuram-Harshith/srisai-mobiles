@@ -18,6 +18,7 @@ const CustomerOrdersPage = React.lazy(() => import('./components/CustomerOrdersP
 const ContactPage = React.lazy(() => import('./components/ContactPage').then(m => ({ default: m.ContactPage })));
 const AdminPortal = React.lazy(() => import('./admin/AdminPortal').then(m => ({ default: m.AdminPortal })));
 const AccessoryDetailModal = React.lazy(() => import('./components/AccessoryDetailModal').then(m => ({ default: m.AccessoryDetailModal })));
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { SlidersHorizontal, Trash2, Heart, Smartphone, MessageCircle, Compass, Phone, MapPin, Tag, ArrowUpDown, X } from 'lucide-react';
 
 const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: string }> = ({ size = 20, style, fill = 'none' }) => (
@@ -1000,6 +1001,8 @@ export const App: React.FC = () => {
   const renderRoute = () => {
     if (currentRoute === 'home' || currentRoute.startsWith('filter') || currentRoute === 'cart') {
       const instagramDevices = devices.filter(d => d.seenOnInstagram);
+      const quickBrands = Array.from(new Set(devices.map(d => d.brand).filter(Boolean))).slice(0, 6);
+      const hasQuickFilter = selectedDeviceTypes.length > 0 || selectedBrands.length > 0;
       return (
         <div className="home-page-stack">
           {/* Banner Hero */}
@@ -1007,6 +1010,51 @@ export const App: React.FC = () => {
 
           {/* Limited Time Countdown sales */}
           <FlashSaleSection />
+
+          {/* 1-Tap Quick-Filter Strip for effortless Mobile & Desktop discovery */}
+          <div className="quick-filter-strip" role="region" aria-label="Quick category and brand filters">
+            <button
+              type="button"
+              className={`quick-filter-pill btn-compact${!hasQuickFilter ? ' is-active' : ''}`}
+              onClick={() => {
+                setSelectedDeviceTypes([]);
+                setSelectedBrands([]);
+              }}
+            >
+              All Phones
+            </button>
+            <button
+              type="button"
+              className={`quick-filter-pill btn-compact${selectedDeviceTypes.includes('brand_new') ? ' is-active' : ''}`}
+              onClick={() => toggleDeviceType('brand_new')}
+            >
+              Brand New
+            </button>
+            <button
+              type="button"
+              className={`quick-filter-pill btn-compact${selectedDeviceTypes.includes('used') ? ' is-active' : ''}`}
+              onClick={() => toggleDeviceType('used')}
+            >
+              Pre-Owned
+            </button>
+            <button
+              type="button"
+              className={`quick-filter-pill btn-compact${selectedDeviceTypes.includes('open_box') ? ' is-active' : ''}`}
+              onClick={() => toggleDeviceType('open_box')}
+            >
+              Open Box
+            </button>
+            {quickBrands.map(brandName => (
+              <button
+                key={brandName}
+                type="button"
+                className={`quick-filter-pill btn-compact${selectedBrands.includes(brandName) ? ' is-active' : ''}`}
+                onClick={() => toggleBrand(brandName)}
+              >
+                {brandName}
+              </button>
+            ))}
+          </div>
 
           {/* Mobile Filter & Sort Toolbar (side-by-side 2-action split bar) */}
           <div className="mobile-toolbar glass" role="toolbar" aria-label="Filter and sort catalog">
@@ -1239,7 +1287,11 @@ export const App: React.FC = () => {
     }
 
     if (currentRoute.startsWith('admin')) {
-      return <AdminPortal />;
+      return (
+        <ErrorBoundary>
+          <AdminPortal onOpenLogin={() => setIsLoginOpen(true)} />
+        </ErrorBoundary>
+      );
     }
 
     if (currentRoute === 'wishlist') {
