@@ -132,7 +132,7 @@ const encodeCanvasWithCap = (
   maxBytes = 420 * 1024
 ): { dataUrl: string; format: 'webp' | 'jpeg'; bytes: number } => {
   const mime = preferredFormat === 'webp' ? 'image/webp' : 'image/jpeg';
-  const qualities = [0.88, 0.8, 0.72, 0.62];
+  const qualities = [0.88, 0.8, 0.72, 0.62, 0.5, 0.4];
 
   let chosenUrl = '';
   let chosenFormat: 'webp' | 'jpeg' = preferredFormat;
@@ -166,7 +166,8 @@ export const exportCroppedBanner = async (
   sourceDataUrl: string,
   crop: NormalizedCropRect,
   adjustments: BannerFilterAdjustments,
-  maxOutputWidth = 1440
+  maxOutputWidth = 1440,
+  maxBytes = 420 * 1024
 ): Promise<CroppedBannerResult> => {
   const img = await loadImageElement(sourceDataUrl, true);
   const naturalW = img.naturalWidth || img.width;
@@ -195,7 +196,7 @@ export const exportCroppedBanner = async (
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
 
   try {
-    const encoded = encodeCanvasWithCap(canvas, 'webp');
+    const encoded = encodeCanvasWithCap(canvas, 'webp', maxBytes);
     return {
       dataUrl: encoded.dataUrl,
       width: targetW,
@@ -208,4 +209,53 @@ export const exportCroppedBanner = async (
       'Cannot export cropped image due to external host security restrictions. Upload the image file instead.'
     );
   }
+};
+
+export const readFileAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error(`Unable to read "${file.name}".`));
+    reader.readAsDataURL(file);
+  });
+
+/**
+ * Resizes and compresses a selected product/banner image file client-side
+ * so multiple high-res photos fit comfortably within Cloudflare D1 row limits.
+ */
+export const optimizeImageFile = async (
+  file: File,
+  options: { maxDimension?: number; maxBytes?: number } = {}
+): Promise<CroppedBannerResult> => {
+  if (!file.type.startsWith('image/')) {
+    throw new Error(`"${file.name}" is not a valid image file.`);
+  }
+  const maxDimension = options.maxDimension ?? 1200;
+  const maxBytes = options.maxBytes ?? 210 * 1024;
+
+  const rawUrl = await readFileAsDataUrl(file);
+  const img = await loadImageElement(rawUrl, false);
+  const rawW = img.naturalWidth || img.width || 1200;
+  const rawH = img.naturalHeight || img.height || 1200;
+
+  const scale = Math.min(1, maxDimension / Math.max(rawW, rawH));
+  const targetW = Math.max(1, Math.round(rawW * scale));
+  const targetH = Math.max(1, Math.round(rawH * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context is not available.');
+
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+  const encoded = encodeCanvasWithCap(canvas, 'webp', maxBytes);
+
+  return {
+    dataUrl: encoded.dataUrl,
+    width: targetW,
+    height: targetH,
+    bytes: encoded.bytes,
+    format: encoded.format,
+  };
 };

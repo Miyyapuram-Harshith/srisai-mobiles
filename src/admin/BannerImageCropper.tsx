@@ -26,6 +26,13 @@ const BANNER_ASPECT_PRESETS: AspectPreset[] = [
   { id: 'free', label: 'Free', ratio: null },
 ];
 
+const PRODUCT_ASPECT_PRESETS: AspectPreset[] = [
+  { id: 'square', label: 'Square 1:1', ratio: 1 },
+  { id: 'portrait_4_5', label: 'Portrait 4:5', ratio: 4 / 5 },
+  { id: 'card_4_3', label: 'Card 4:3', ratio: 4 / 3 },
+  { id: 'free', label: 'Free', ratio: null },
+];
+
 interface TonePreset {
   id: string;
   label: string;
@@ -54,6 +61,9 @@ interface BannerImageCropperProps {
   sourceImage: string;
   onApply: (result: CroppedBannerResult) => void;
   onCancel: () => void;
+  mode?: 'banner' | 'product';
+  maxOutputWidth?: number;
+  maxBytes?: number;
 }
 
 const MIN_CROP_FRACTION = 0.14;
@@ -84,18 +94,25 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
   sourceImage,
   onApply,
   onCancel,
+  mode = 'banner',
+  maxOutputWidth,
+  maxBytes,
 }) => {
+  const aspectPresets = mode === 'product' ? PRODUCT_ASPECT_PRESETS : BANNER_ASPECT_PRESETS;
+  const resolvedMaxWidth = maxOutputWidth ?? (mode === 'product' ? 1200 : 1440);
+  const resolvedMaxBytes = maxBytes ?? (mode === 'product' ? 210 * 1024 : 420 * 1024);
+
   const [rotation, setRotation] = useState(0);
   const [flipH, setFlipH] = useState(false);
   const [workingSrc, setWorkingSrc] = useState<string>('');
-  const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 1200, height: 420 });
+  const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 1200, height: mode === 'product' ? 1200 : 420 });
   const [loadingStage, setLoadingStage] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('hero_wide');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(aspectPresets[0].id);
   const [crop, setCrop] = useState<NormalizedCropRect>({ x: 0.04, y: 0.1, w: 0.92, h: 0.8 });
-  const [showMobileSafeGuide, setShowMobileSafeGuide] = useState(true);
+  const [showMobileSafeGuide, setShowMobileSafeGuide] = useState(mode === 'banner');
   const [showThirdsGrid, setShowThirdsGrid] = useState(true);
 
   const [toneId, setToneId] = useState<string>('original');
@@ -108,7 +125,7 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragSession | null>(null);
 
-  const activePreset = BANNER_ASPECT_PRESETS.find(p => p.id === selectedPresetId) || BANNER_ASPECT_PRESETS[0];
+  const activePreset = aspectPresets.find(p => p.id === selectedPresetId) || aspectPresets[0];
   const activeRatioRef = useRef<number | null>(activePreset.ratio);
   activeRatioRef.current = activePreset.ratio;
 
@@ -152,8 +169,8 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
     setFlipH(false);
     setToneId('original');
     setAdjustments({ brightness: 100, contrast: 100, saturate: 100 });
-    setSelectedPresetId('hero_wide');
-    setCrop(fitCenteredCrop(BANNER_ASPECT_PRESETS[0].ratio, imageSize.width, imageSize.height));
+    setSelectedPresetId(aspectPresets[0].id);
+    setCrop(fitCenteredCrop(aspectPresets[0].ratio, imageSize.width, imageSize.height));
   };
 
   const beginDrag = (e: React.PointerEvent, mode: DragHandle) => {
@@ -254,7 +271,13 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
     setExporting(true);
     setLoadError(null);
     try {
-      const result = await exportCroppedBanner(workingSrc, crop, adjustments, 1440);
+      const result = await exportCroppedBanner(
+        workingSrc,
+        crop,
+        adjustments,
+        resolvedMaxWidth,
+        resolvedMaxBytes
+      );
       onApply(result);
     } catch (err: any) {
       setLoadError(err?.message || 'Failed to export cropped image.');
@@ -263,7 +286,7 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
     }
   };
 
-  const projectedW = Math.min(1440, Math.round(crop.w * imageSize.width));
+  const projectedW = Math.min(resolvedMaxWidth, Math.round(crop.w * imageSize.width));
   const projectedH = Math.max(1, Math.round((crop.h * imageSize.height * projectedW) / Math.max(1, Math.round(crop.w * imageSize.width))));
   const cssFilterPreview = `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturate}%)`;
 
@@ -277,7 +300,7 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
       {/* Aspect Ratio Bar */}
       <div className="banner-crop-toolbar-row">
         <div className="banner-crop-pill-group" role="group" aria-label="Crop aspect ratios">
-          {BANNER_ASPECT_PRESETS.map(preset => (
+          {aspectPresets.map(preset => (
             <button
               key={preset.id}
               type="button"
@@ -326,15 +349,17 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
           >
             <Grid size={14} />
           </button>
-          <button
-            type="button"
-            onClick={() => setShowMobileSafeGuide(s => !s)}
-            className={`banner-crop-icon-btn btn-compact${showMobileSafeGuide ? ' is-active' : ''}`}
-            title="Toggle mobile viewport safe-zone guide"
-            aria-label="Toggle mobile safe zone guide"
-          >
-            <Smartphone size={14} />
-          </button>
+          {mode === 'banner' && (
+            <button
+              type="button"
+              onClick={() => setShowMobileSafeGuide(s => !s)}
+              className={`banner-crop-icon-btn btn-compact${showMobileSafeGuide ? ' is-active' : ''}`}
+              title="Toggle mobile viewport safe-zone guide"
+              aria-label="Toggle mobile safe zone guide"
+            >
+              <Smartphone size={14} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -474,7 +499,7 @@ export const BannerImageCropper: React.FC<BannerImageCropperProps> = ({
       {/* Crop Footer Actions */}
       <div className="banner-crop-footer">
         <div className="banner-crop-meta">
-          Output: <strong>{projectedW}×{projectedH}px</strong> (auto-optimized under {formatByteSize(420 * 1024)})
+          Output: <strong>{projectedW}×{projectedH}px</strong> (auto-optimized under {formatByteSize(resolvedMaxBytes)})
         </div>
         <div className="banner-crop-footer-btns">
           <button type="button" onClick={handleResetAll} className="premium-btn btn-secondary btn-compact">
