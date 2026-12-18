@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { InstagramPost, InstagramSettings } from '../types';
-import { api } from '../lib/api-client';
-import { 
-  Plus, Trash2, Edit, Eye, EyeOff, Star, ExternalLink, 
-  Image, GripVertical, Camera, X, Check, Upload,
-  ChevronUp, ChevronDown, Settings, BarChart2, Calendar, LayoutGrid, Sliders
+import { api, ApiClientError } from '../lib/api-client';
+import { BannerImageCropper } from './BannerImageCropper';
+import { compressImageSource, estimateDataUrlBytes, formatByteSize, optimizeImageFile } from '../utils/bannerImageUtils';
+import {
+  Plus, Trash2, Edit, Eye, EyeOff, Star, ExternalLink,
+  Image, GripVertical, Camera, X, Check, Upload, RefreshCw, Crop,
+  ChevronUp, ChevronDown, Settings, BarChart2, Calendar, LayoutGrid, Sliders, AlertCircle
 } from 'lucide-react';
 
 const InstagramIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
@@ -56,7 +58,13 @@ export const InstagramManager: React.FC = () => {
   const [formType, setFormType] = useState<'post' | 'reel' | 'carousel'>('post');
   const [formPosition, setFormPosition] = useState<InstagramPost['position']>('middle');
   const [formExpiryDate, setFormExpiryDate] = useState('');
-  const [autoFetchStatus, setAutoFetchStatus] = useState<'idle' | 'loading' | 'success' | 'failed'>('idle');
+  const [autoFetchStatus, setAutoFetchStatus] = useState<'idle' | 'loading' | 'success' | 'restricted' | 'error'>('idle');
+  const [autoFetchMessage, setAutoFetchMessage] = useState<string>('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showCropper, setShowCropper] = useState(false);
+
+  const debounceTimerRef = useRef<number | null>(null);
+  const fetchControllerRef = useRef<AbortController | null>(null);
 
   // Settings states
   const [showSection, setShowSection] = useState(instagramSettings.showSection);
@@ -156,7 +164,12 @@ export const InstagramManager: React.FC = () => {
     setFormPosition('middle');
     setFormExpiryDate('');
     setAutoFetchStatus('idle');
+    setAutoFetchMessage('');
+    setFormError(null);
+    setShowCropper(false);
     setEditingPost(null);
+    if (debounceTimerRef.current) window.clearTimeout(debounceTimerRef.current);
+    fetchControllerRef.current?.abort();
   };
 
   const openAddForm = () => {
@@ -178,56 +191,174 @@ export const InstagramManager: React.FC = () => {
     setFormPosition(post.position || 'middle');
     setFormExpiryDate(post.expiryDate ? post.expiryDate.split('T')[0] : '');
     setAutoFetchStatus('idle');
+    setAutoFetchMessage('');
+    setFormError(null);
+    setShowCropper(false);
     setShowForm(true);
   };
 
-  const handleUrlChange = async (url: string) => {
-    setFormUrl(url);
-    setFormType(detectPostType(url));
+  interface FetchMetaApiResult {
+    resolved: boolean;
+    reason?: string;
+    postType?: 'post' | 'reel';
+    thumbnailDataUrl?: string;
+    title?: string | null;
+    description?: string | null;
+    message?: string;
+  }
 
-    const shortcodeMatch = url.match(/(?:p|reel|reels)\/([A-Za-z0-9_-]+)/);
-    if (shortcodeMatch && shortcodeMatch[1]) {
-      const shortcode = shortcodeMatch[1];
-      const proxyUrl = `https://images.weserv.nl/?url=https://www.instagram.com/p/${shortcode}/media/?size=l`;
-      
-      setAutoFetchStatus('loading');
-      try {
-        const response = await fetch(proxyUrl);
-        if (response.ok) {
-          const blob = await response.blob();
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            setFormThumbnail(reader.result as string);
-            setAutoFetchStatus('success');
-          };
-          reader.readAsDataURL(blob);
-        } else {
-          setAutoFetchStatus('failed');
+  const runServerAutoFetch = async (targetUrl: string) => {
+    const trimmed = targetUrl.trim();
+    if (!trimmed) return;
+
+    fetchControllerRef.current?.abort();
+    const controller = new AbortController();
+    fetchControllerRef.current = controller;
+
+    setAutoFetchStatus('loading');
+    setAutoFetchMessage('Resolving post thumbnail via edge server...');
+
+    try {
+      const meta = await api.post<FetchMetaApiResult>(
+        '/api/instagram-posts/fetch-meta',
+        { url: trimmed },
+        { signal: controller.signal }
+      );
+
+      if (controller.signal.aborted) return;
+
+      if (meta.resolved && meta.thumbnailDataUrl) {
+        let finalThumb = meta.thumbnailDataUrl;
+        try {
+          const compressed = await compressImageSource(meta.thumbnailDataUrl, {
+            maxDimension: 900,
+            maxBytes: 180 * 1024,
+            useAnonymousCors: false,
+          });
+          finalThumb = compressed.dataUrl;
+        } catch {
+          // Keep original server-encoded data URL if client recompression is skipped
         }
-      } catch (e) {
-        setAutoFetchStatus('failed');
+
+        setFormThumbnail(finalThumb);
+        if (meta.postType) setFormType(meta.postType);
+        if (meta.title && !formTitle.trim()) {
+          const cleanTitle = meta.title.replace(/\s+on Instagram.*$/i, '').trim();
+          if (cleanTitle) setFormTitle(cleanTitle.slice(0, 80));
+        }
+        if (meta.description && !formDescription.trim()) {
+          setFormDescription(meta.description.slice(0, 200));
+        }
+        setAutoFetchStatus('success');
+        setAutoFetchMessage(
+          `Thumbnail extracted & optimized (${formatByteSize(estimateDataUrlBytes(finalThumb))}).`
+        );
+        return;
+      }
+
+      setAutoFetchStatus('restricted');
+      setAutoFetchMessage(
+        meta.message ||
+          'Instagram restricted automated preview for this link. Upload a thumbnail file or paste an image URL below.'
+      );
+    } catch (err: any) {
+      if (controller.signal.aborted) return;
+
+      // Secondary public oEmbed/OG JSON fallback only if same-origin Pages Functions API isn't running (e.g. standalone Vite dev)
+      const isWorkerMissing =
+        err instanceof ApiClientError && (err.status === 404 || err.status === 405 || err.status === 0 || err.code === 'INVALID_RESPONSE');
+
+      if (isWorkerMissing) {
+        try {
+          const fallbackRes = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(trimmed)}`, {
+            signal: controller.signal,
+          });
+          if (fallbackRes.ok) {
+            const payload = await fallbackRes.json();
+            const remoteImg = payload?.data?.image?.url as string | undefined;
+            if (remoteImg) {
+              setFormThumbnail(remoteImg);
+              if (payload?.data?.title && !formTitle.trim()) {
+                setFormTitle(String(payload.data.title).slice(0, 80));
+              }
+              setAutoFetchStatus('success');
+              setAutoFetchMessage('Preview thumbnail fetched via fallback metadata resolver.');
+              return;
+            }
+          }
+        } catch {
+          // Ignore fallback errors cleanly
+        }
+        setAutoFetchStatus('restricted');
+        setAutoFetchMessage(
+          'Edge auto-fetch endpoint is unavailable in standalone Vite mode. Upload or paste a thumbnail image below.'
+        );
+        return;
+      }
+
+      if (err instanceof ApiClientError && err.code === 'INVALID_INSTAGRAM_URL') {
+        setAutoFetchStatus('error');
+        setAutoFetchMessage(err.message);
+      } else {
+        setAutoFetchStatus('restricted');
+        setAutoFetchMessage(
+          'Unable to retrieve preview from Instagram right now. Upload or paste a thumbnail image below.'
+        );
       }
     }
   };
 
-  const handleThumbnailUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUrlChange = (url: string) => {
+    setFormUrl(url);
+    setFormType(detectPostType(url));
+    setFormError(null);
+
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+
+    const isInstagramPostLink =
+      /(?:instagram\.com|instagr\.am)\/(?:[^/]+\/)?(?:p|reels?|tv|share)\/[A-Za-z0-9_-]+/i.test(url.trim());
+
+    if (isInstagramPostLink) {
+      setAutoFetchStatus('loading');
+      setAutoFetchMessage('Resolving post thumbnail via edge server...');
+      debounceTimerRef.current = window.setTimeout(() => {
+        runServerAutoFetch(url);
+      }, 450);
+    } else if (autoFetchStatus !== 'idle') {
+      setAutoFetchStatus('idle');
+      setAutoFetchMessage('');
+    }
+  };
+
+  const handleThumbnailUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setFormThumbnail(reader.result as string);
-    };
-    reader.readAsDataURL(file);
+    setFormError(null);
+    try {
+      const optimized = await optimizeImageFile(file, {
+        maxDimension: 900,
+        maxBytes: 180 * 1024,
+      });
+      setFormThumbnail(optimized.dataUrl);
+      setAutoFetchStatus('success');
+      setAutoFetchMessage(`Thumbnail uploaded & optimized (${formatByteSize(optimized.bytes)}).`);
+    } catch (err: any) {
+      setFormError(err?.message || 'Unable to process selected image file.');
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!formUrl.trim()) {
-      alert('Instagram URL is required.');
+      setFormError('Instagram URL is required.');
       return;
     }
     if (!formThumbnail.trim()) {
-      alert('Please upload or fetch a thumbnail image.');
+      setFormError('Please upload, crop, or paste a thumbnail image before saving.');
       return;
     }
 
@@ -362,93 +493,83 @@ export const InstagramManager: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="ig-mgr-header">
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
             <InstagramIcon size={22} style={{ color: '#E1306C' }} />
             <span>Instagram Feed Manager</span>
           </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Manage the Instagram posts and reels feed on the website, track post interactions, and configure layouts.
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px', marginBottom: 0 }}>
+            Manage Instagram posts &amp; reels, auto-cache thumbnails server-side, and configure storefront layouts.
           </p>
         </div>
-        
-        <div style={{ display: 'flex', gap: '8px' }}>
+
+        <div className="ig-mgr-tabs">
           <button
             onClick={() => setActiveTab('posts')}
-            className={`premium-btn ${activeTab === 'posts' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`premium-btn btn-compact ${activeTab === 'posts' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ borderRadius: '8px', fontSize: '12px', padding: '8px 14px' }}
           >
-            <Camera size={14} style={{ marginRight: '6px' }} />
-            Posts Feed ({localPosts.length})
+            <Camera size={14} />
+            <span>Posts ({localPosts.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('settings')}
-            className={`premium-btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`premium-btn btn-compact ${activeTab === 'settings' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ borderRadius: '8px', fontSize: '12px', padding: '8px 14px' }}
           >
-            <Settings size={14} style={{ marginRight: '6px' }} />
-            Section Config
+            <Settings size={14} />
+            <span>Config</span>
           </button>
           <button
             onClick={() => setActiveTab('analytics')}
-            className={`premium-btn ${activeTab === 'analytics' ? 'btn-primary' : 'btn-secondary'}`}
+            className={`premium-btn btn-compact ${activeTab === 'analytics' ? 'btn-primary' : 'btn-secondary'}`}
             style={{ borderRadius: '8px', fontSize: '12px', padding: '8px 14px' }}
           >
-            <BarChart2 size={14} style={{ marginRight: '6px' }} />
-            Performance
+            <BarChart2 size={14} />
+            <span>Analytics</span>
           </button>
         </div>
       </div>
 
       {/* Floating Save Changes Bar */}
       {saveStatus !== 'idle' && (
-        <div style={{
-          position: 'sticky',
-          top: '10px',
-          zIndex: 50,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '14px 24px',
-          borderRadius: '16px',
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          border: '1px solid var(--border-color)',
-          backdropFilter: 'blur(12px)',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4)',
-          marginBottom: '10px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              backgroundColor: saveStatus === 'unsaved' ? '#f59e0b' : (saveStatus === 'saving' ? '#3b82f6' : (saveStatus === 'saved' ? '#10b981' : '#ef4444')),
-              boxShadow: `0 0 10px ${saveStatus === 'unsaved' ? '#f59e0b' : (saveStatus === 'saving' ? '#3b82f6' : (saveStatus === 'saved' ? '#10b981' : '#ef4444'))}`
-            }} />
-            <span style={{ fontSize: '13px', fontWeight: 600 }}>
-              {saveStatus === 'unsaved' && "You have unsaved changes"}
-              {saveStatus === 'saving' && "Saving changes to Supabase..."}
-              {saveStatus === 'saved' && "Changes saved successfully!"}
-              {saveStatus === 'error' && "Failed to save changes. Please check RLS permissions."}
+        <div className="banner-save-bar">
+          <div className="banner-save-status">
+            <span
+              className={`banner-save-dot ${
+                saveStatus === 'unsaved'
+                  ? 'state-unsaved'
+                  : saveStatus === 'saving'
+                    ? 'state-saving'
+                    : saveStatus === 'saved'
+                      ? 'state-saved'
+                      : 'state-error'
+              }`}
+            />
+            <span>
+              {saveStatus === 'unsaved' && 'You have unpublished Instagram changes'}
+              {saveStatus === 'saving' && 'Syncing Instagram posts to cloud...'}
+              {saveStatus === 'saved' && 'Instagram configuration saved successfully!'}
+              {saveStatus === 'error' && 'Failed to save Instagram changes. Please retry.'}
             </span>
           </div>
-          
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button 
+
+          <div className="banner-save-actions">
+            <button
               type="button"
               onClick={handleDiscard}
-              className="premium-btn btn-secondary"
-              style={{ padding: '8px 16px', borderRadius: '10px', fontSize: '12px' }}
+              className="premium-btn btn-secondary btn-compact"
+              style={{ padding: '8px 14px', borderRadius: '10px', fontSize: '12px' }}
               disabled={saveStatus === 'saving'}
             >
-              Discard Changes
+              Discard
             </button>
-            <button 
+            <button
               type="button"
               onClick={handleSaveChanges}
-              className="premium-btn btn-primary"
-              style={{ padding: '8px 20px', borderRadius: '10px', fontSize: '12px', minWidth: '120px' }}
+              className="premium-btn btn-primary btn-compact"
+              style={{ padding: '8px 18px', borderRadius: '10px', fontSize: '12px' }}
               disabled={saveStatus !== 'unsaved'}
             >
               {saveStatus === 'saving' ? 'Saving...' : 'Save Changes'}
@@ -487,32 +608,63 @@ export const InstagramManager: React.FC = () => {
               </h3>
 
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                {/* Instagram URL */}
+                {formError && (
+                  <div className="product-img-alert" role="alert">
+                    <AlertCircle size={15} style={{ flexShrink: 0 }} />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                {/* Instagram URL + Server Auto-Fetch trigger */}
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                    Instagram URL *
+                    Instagram Post or Reel URL *
                   </label>
-                  <input
-                    type="url"
-                    value={formUrl}
-                    onChange={(e) => handleUrlChange(e.target.value)}
-                    className="input-field"
-                    placeholder="https://www.instagram.com/p/... or /reel/..."
-                    required
-                  />
-                  
-                  {/* Auto fetch indicator */}
-                  {autoFetchStatus !== 'idle' && (
-                    <div style={{ fontSize: '11px', marginTop: '4px', fontWeight: 600 }}>
-                      {autoFetchStatus === 'loading' && <span style={{ color: 'var(--primary)' }}>🔄 Extracting post and trying to auto-fetch thumbnail...</span>}
-                      {autoFetchStatus === 'success' && <span style={{ color: 'var(--success)' }}>✅ Thumbnail fetched and cached successfully!</span>}
-                      {autoFetchStatus === 'failed' && <span style={{ color: 'var(--error)' }}>⚠️ Auto-fetch blocked by CORS. Please upload thumbnail manually below.</span>}
+                  <div className="ig-url-fetch-row">
+                    <input
+                      type="url"
+                      value={formUrl}
+                      onChange={(e) => handleUrlChange(e.target.value)}
+                      className="input-field"
+                      placeholder="https://www.instagram.com/p/... or /reel/..."
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="premium-btn btn-secondary btn-compact"
+                      onClick={() => runServerAutoFetch(formUrl)}
+                      disabled={!formUrl.trim() || autoFetchStatus === 'loading'}
+                      title="Fetch thumbnail & metadata via server"
+                    >
+                      <RefreshCw size={14} className={autoFetchStatus === 'loading' ? 'ig-spin' : ''} />
+                      <span>{autoFetchStatus === 'loading' ? 'Fetching...' : 'Fetch Preview'}</span>
+                    </button>
+                  </div>
+
+                  {/* Edge extraction status */}
+                  {autoFetchStatus !== 'idle' && autoFetchMessage && (
+                    <div
+                      className={`ig-fetch-banner is-${autoFetchStatus}`}
+                      role="status"
+                    >
+                      <span>{autoFetchMessage}</span>
+                      {autoFetchStatus === 'restricted' && formUrl.trim() && (
+                        <a
+                          href={formUrl.trim()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ig-fetch-open-link"
+                        >
+                          <ExternalLink size={12} />
+                          <span>Open Post</span>
+                        </a>
+                      )}
                     </div>
                   )}
                 </div>
 
                 {/* Overrides and Position */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="ig-form-grid-2">
                   <div>
                     <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                       Post Type Override
@@ -545,21 +697,15 @@ export const InstagramManager: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Thumbnail Upload */}
+                {/* Thumbnail Upload & Cropper */}
                 <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                     Thumbnail Cache Image *
                   </label>
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                    <label
-                      className="premium-btn btn-secondary"
-                      style={{
-                        padding: '8px 16px', borderRadius: '8px', fontSize: '12px',
-                        display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'
-                      }}
-                    >
+                  <div className="ig-thumb-row">
+                    <label className="premium-btn btn-secondary btn-compact" style={{ cursor: 'pointer' }}>
                       <Upload size={14} />
-                      <span>Upload Fallback File</span>
+                      <span>Upload Image</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -568,18 +714,50 @@ export const InstagramManager: React.FC = () => {
                       />
                     </label>
                     {formThumbnail && (
+                      <button
+                        type="button"
+                        className="premium-btn btn-secondary btn-compact"
+                        onClick={() => setShowCropper(s => !s)}
+                      >
+                        <Crop size={14} />
+                        <span>{showCropper ? 'Hide Cropper' : 'Crop & Enhance'}</span>
+                      </button>
+                    )}
+                    {formThumbnail && (
                       <img
                         src={formThumbnail}
                         alt="Thumbnail preview"
                         style={{
-                          width: '60px', height: '60px', objectFit: 'cover',
-                          borderRadius: '8px', border: '1px solid var(--border-color)'
+                          width: '56px',
+                          height: '56px',
+                          objectFit: 'cover',
+                          borderRadius: '10px',
+                          border: '1px solid var(--border-color)'
                         }}
                       />
                     )}
                   </div>
+
+                  {showCropper && formThumbnail && (
+                    <div className="product-img-crop-panel" style={{ marginTop: '10px' }}>
+                      <BannerImageCropper
+                        mode="product"
+                        sourceImage={formThumbnail}
+                        maxOutputWidth={900}
+                        maxBytes={180 * 1024}
+                        onCancel={() => setShowCropper(false)}
+                        onApply={(result) => {
+                          setFormThumbnail(result.dataUrl);
+                          setAutoFetchStatus('success');
+                          setAutoFetchMessage(`Thumbnail cropped & optimized (${formatByteSize(result.bytes)}).`);
+                          setShowCropper(false);
+                        }}
+                      />
+                    </div>
+                  )}
+
                   <input
-                    type="url"
+                    type="text"
                     value={formThumbnail}
                     onChange={(e) => setFormThumbnail(e.target.value)}
                     className="input-field"

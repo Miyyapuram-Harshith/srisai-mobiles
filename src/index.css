@@ -6372,3 +6372,118 @@ svg {
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ============================================================================ */
+/* INSTAGRAM FEED MANAGER & EDGE AUTO-FETCH UI                                  */
+/* ============================================================================ */
+.ig-mgr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ig-mgr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ig-url-fetch-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ig-url-fetch-row .input-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ig-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 600px) {
+  .ig-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ig-thumb-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ig-fetch-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.ig-fetch-banner.is-loading {
+  border-color: rgba(59, 130, 246, 0.35);
+  background: rgba(59, 130, 246, 0.08);
+  color: var(--primary);
+}
+
+.ig-fetch-banner.is-success {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.09);
+  color: var(--success);
+}
+
+.ig-fetch-banner.is-restricted {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--warning);
+}
+
+.ig-fetch-banner.is-error {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--error);
+}
+
+.ig-fetch-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ig-spin {
+  animation: spinSlow 0.9s linear infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .ig-url-fetch-row {
+    flex-direction: column;
+  }
+}

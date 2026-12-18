@@ -220,21 +220,18 @@ export const readFileAsDataUrl = (file: File): Promise<string> =>
   });
 
 /**
- * Resizes and compresses a selected product/banner image file client-side
- * so multiple high-res photos fit comfortably within Cloudflare D1 row limits.
+ * Resizes and compresses any image Data URL or CORS-accessible image URL client-side
+ * so cached thumbnails and product photos fit comfortably within Cloudflare D1 limits.
  */
-export const optimizeImageFile = async (
-  file: File,
-  options: { maxDimension?: number; maxBytes?: number } = {}
+export const compressImageSource = async (
+  sourceUrl: string,
+  options: { maxDimension?: number; maxBytes?: number; useAnonymousCors?: boolean } = {}
 ): Promise<CroppedBannerResult> => {
-  if (!file.type.startsWith('image/')) {
-    throw new Error(`"${file.name}" is not a valid image file.`);
-  }
   const maxDimension = options.maxDimension ?? 1200;
   const maxBytes = options.maxBytes ?? 210 * 1024;
+  const useCors = options.useAnonymousCors ?? !sourceUrl.startsWith('data:');
 
-  const rawUrl = await readFileAsDataUrl(file);
-  const img = await loadImageElement(rawUrl, false);
+  const img = await loadImageElement(sourceUrl, useCors);
   const rawW = img.naturalWidth || img.width || 1200;
   const rawH = img.naturalHeight || img.height || 1200;
 
@@ -258,4 +255,19 @@ export const optimizeImageFile = async (
     bytes: encoded.bytes,
     format: encoded.format,
   };
+};
+
+/**
+ * Resizes and compresses a selected product/banner image file client-side
+ * so multiple high-res photos fit comfortably within Cloudflare D1 row limits.
+ */
+export const optimizeImageFile = async (
+  file: File,
+  options: { maxDimension?: number; maxBytes?: number } = {}
+): Promise<CroppedBannerResult> => {
+  if (!file.type.startsWith('image/')) {
+    throw new Error(`"${file.name}" is not a valid image file.`);
+  }
+  const rawUrl = await readFileAsDataUrl(file);
+  return compressImageSource(rawUrl, { ...options, useAnonymousCors: false });
 };
