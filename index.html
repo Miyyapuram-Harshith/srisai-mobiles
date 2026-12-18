@@ -190,6 +190,48 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function () {
+        var RELOAD_KEY = 'srisai_asset_reload_ts';
+        try {
+          var currentUrl = new URL(window.location.href);
+          if (currentUrl.searchParams.has('_v')) {
+            currentUrl.searchParams.delete('_v');
+            window.history.replaceState(null, '', currentUrl.toString());
+          }
+        } catch (_) {}
+
+        function recoverOnce() {
+          try {
+            var now = Date.now();
+            var last = Number(sessionStorage.getItem(RELOAD_KEY) || '0');
+            if (now - last < 15000) return;
+            sessionStorage.setItem(RELOAD_KEY, String(now));
+            var nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('_v', String(now));
+            window.location.replace(nextUrl.toString());
+          } catch (_) {
+            window.location.reload();
+          }
+        }
+
+        window.addEventListener('vite:preloadError', function (event) {
+          if (event && event.preventDefault) event.preventDefault();
+          recoverOnce();
+        });
+
+        window.addEventListener('load', function () {
+          try {
+            var hasBundledCss = !!document.querySelector('link[rel="stylesheet"][href*="/assets/"]');
+            if (!hasBundledCss) return;
+            var primaryVar = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+            if (!primaryVar) {
+              recoverOnce();
+            }
+          } catch (_) {}
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       // Automatically clean up stale service workers from previous deployments without force reloading

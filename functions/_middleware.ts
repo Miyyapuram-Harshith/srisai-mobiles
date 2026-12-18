@@ -34,18 +34,36 @@ export const onRequest: PagesFunction = async (context) => {
     );
   }
 
-  // 3. Process downstream API handler
+  // 3. Process downstream API handler or static asset request
   const response = await context.next();
+  const url = new URL(context.request.url);
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
 
-  // 4. Attach strict security headers to all API responses
+  // 4. Prevent SPA HTML fallback from masquerading as a missing CSS/JS chunk
+  if (url.pathname.startsWith('/assets/') && response.status === 200 && contentType.includes('text/html')) {
+    return new Response('Requested asset version is no longer available. Please reload.', {
+      status: 404,
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  }
+
+  // 5. Attach strict security & caching headers
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('X-Frame-Options', 'SAMEORIGIN');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
 
-  // 5. Block search engines from indexing API routes
-  const url = new URL(context.request.url);
+  // Never cache HTML shell so new deployments always reference current CSS/JS hashes
+  if (contentType.includes('text/html')) {
+    headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
+  }
+
+  // 6. Block search engines from indexing API routes
   if (url.pathname.startsWith('/api/')) {
     headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
