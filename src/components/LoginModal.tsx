@@ -123,22 +123,41 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
         const userRecord = users && users.length > 0 ? users[0] : null;
 
         if (userRecord) {
-          role = userRecord.role as PermissionRole;
-          name = role === 'customer' ? 'Customer' : (adminMatch ? adminMatch.name : 'Administrator');
+          const remoteRoleRaw = String(userRecord.role || 'customer');
+          if (remoteRoleRaw.startsWith('disabled_')) {
+            setErrorMsg('This administrator account has been disabled. Please contact support.');
+            logLoginAttempt(cleanEmail, remoteRoleRaw.replace('disabled_', '') as PermissionRole, 'failed_otp', navigator.userAgent);
+            return;
+          }
+          // Honor enabled admin roster entry if remote record still shows stale customer role
+          if (remoteRoleRaw !== 'customer') {
+            role = remoteRoleRaw as PermissionRole;
+            name = userRecord.name || (adminMatch ? adminMatch.name : 'Administrator');
+          } else if (adminMatch && adminMatch.enabled) {
+            role = adminMatch.role;
+            name = adminMatch.name;
+          } else {
+            role = 'customer';
+            name = userRecord.name || 'Customer';
+          }
         } else {
-          // Register new customer in user table
+          // Register new customer/admin in users table
           role = adminMatch ? adminMatch.role : 'customer';
           name = adminMatch ? adminMatch.name : 'Customer';
           await api.post('/api/users', { email: cleanEmail, role, name });
         }
-
-        if (adminMatch && !adminMatch.enabled) {
-          setErrorMsg('This administrator account has been disabled. Please contact support.');
-          logLoginAttempt(cleanEmail, adminMatch.role, 'failed_otp', navigator.userAgent);
-          return;
-        }
       } catch (err) {
         console.error('Failed to resolve role or register user:', err);
+        if (adminMatch && adminMatch.enabled) {
+          role = adminMatch.role;
+          name = adminMatch.name;
+        }
+      }
+
+      if (adminMatch && !adminMatch.enabled) {
+        setErrorMsg('This administrator account has been disabled. Please contact support.');
+        logLoginAttempt(cleanEmail, adminMatch.role, 'failed_otp', navigator.userAgent);
+        return;
       }
 
       // Complete Session

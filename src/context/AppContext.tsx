@@ -454,16 +454,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refetchAdmins = async () => {
-    const data = await api.get<any[]>('/api/users?role=admin_staff');
-    const fetched = (data || [])
-      .map((u: any) => ({
-        email: u.email,
-        name: u.name || 'Administrator',
-        role: u.role?.startsWith('disabled_') ? u.role.replace('disabled_', '') : (u.role || 'manager'),
-        enabled: u.enabled ?? !u.role?.startsWith('disabled_'),
-        dateAdded: u.created_at || new Date().toISOString()
-      }));
-    setAdmins(fetched.length > 0 ? fetched : INITIAL_ADMINS);
+    try {
+      const data = await api.get<any[]>('/api/users?role=admin_staff');
+      const fetched: AdminUser[] = (data || [])
+        .filter((u: any) => u.role !== 'customer')
+        .map((u: any) => ({
+          email: u.email,
+          name: u.name || 'Administrator',
+          role: (u.role?.startsWith('disabled_') ? u.role.replace('disabled_', '') : (u.role || 'manager')) as AdminUser['role'],
+          enabled: u.enabled ?? !u.role?.startsWith('disabled_'),
+          dateAdded: u.created_at || new Date().toISOString()
+        }));
+
+      // Preserve seed/built-in admins unless explicitly overridden by email in D1
+      const mergedMap = new Map<string, AdminUser>();
+      for (const seed of INITIAL_ADMINS) {
+        mergedMap.set(seed.email.toLowerCase(), seed);
+      }
+      for (const remote of fetched) {
+        if (remote.email) {
+          mergedMap.set(remote.email.toLowerCase(), remote);
+        }
+      }
+      setAdmins(Array.from(mergedMap.values()));
+    } catch (err) {
+      console.error('Failed to refetch admins, preserving fallback admin roster:', err);
+      setAdmins(prev => (prev.length > 0 ? prev : INITIAL_ADMINS));
+    }
   };
 
   const refetchFlashSales = async () => {

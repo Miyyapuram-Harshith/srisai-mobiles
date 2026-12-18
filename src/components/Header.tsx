@@ -365,34 +365,53 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>My Orders</span>
               </button>
 
-              <button 
-                onClick={() => navigateTo(currentUser.role !== 'customer' ? 'admin' : 'home')}
-                className="premium-btn btn-secondary"
-                style={{
-                  padding: '8px 16px',
-                  borderRadius: '20px',
-                  fontSize: '13px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
-              >
-                <div style={{ 
-                  width: '20px', 
-                  height: '20px', 
-                  borderRadius: '50%', 
-                  backgroundColor: 'var(--primary)', 
-                  color: 'white',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 'bold',
-                  fontSize: '10px'
-                }}>
-                  {currentUser.email[0].toUpperCase()}
+              {currentUser.role !== 'customer' ? (
+                <button
+                  onClick={() => navigateTo('admin')}
+                  className="premium-btn btn-accent"
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: '20px',
+                    fontSize: '12.5px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                  title={`Open Admin Portal (${currentUser.email})`}
+                >
+                  <ShieldAlert size={14} />
+                  <span>Admin Portal</span>
+                </button>
+              ) : (
+                <div
+                  className="premium-btn btn-secondary"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '20px',
+                    fontSize: '12.5px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    cursor: 'default'
+                  }}
+                >
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--primary)',
+                    color: 'white',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 'bold',
+                    fontSize: '10px'
+                  }}>
+                    {currentUser.email[0].toUpperCase()}
+                  </div>
+                  <span className="desktop-only">{currentUser.email.split('@')[0]}</span>
                 </div>
-                <span className="desktop-only">{currentUser.email.split('@')[0]}</span>
-              </button>
+              )}
 
               <button 
                 onClick={handleLogout}
@@ -490,48 +509,136 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </div>
 
-          {/* Cart Icon */}
-          <button 
-            onClick={onOpenCart}
-            aria-label="Shopping cart"
-            className="btn-compact"
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: '8px',
-              borderRadius: '50%',
-              color: 'var(--text-main)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'var(--bg-subtle)',
-              width: '38px',
-              height: '38px',
-              position: 'relative'
-            }}
-          >
-            <ShoppingCart size={18} />
-            {cartCount > 0 && (
-              <span style={{
-                position: 'absolute',
-                top: '-4px',
-                right: '-4px',
-                backgroundColor: 'var(--primary)',
-                color: 'white',
-                fontSize: '10px',
-                fontWeight: 'bold',
+          {/* Right Mobile Utility Group: Admin (when signed in) + Compare + Theme + Cart */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {currentUser && currentUser.role !== 'customer' && (
+              <button
+                onClick={() => navigateTo('admin')}
+                aria-label="Open Admin Portal"
+                className="btn-compact"
+                style={{
+                  background: 'var(--gradient-gold)',
+                  border: 'none',
+                  borderRadius: '999px',
+                  color: '#fff',
+                  padding: '6px 10px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  minHeight: '34px'
+                }}
+              >
+                <ShieldAlert size={13} />
+                <span>Admin</span>
+              </button>
+            )}
+
+            {comparisonList.length > 0 && (
+              <button
+                onClick={onOpenCompare}
+                aria-label="Compare devices"
+                className="btn-compact"
+                style={{
+                  border: '1px solid var(--border-color)',
+                  cursor: 'pointer',
+                  padding: '6px',
+                  borderRadius: '50%',
+                  color: 'var(--primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'var(--bg-subtle)',
+                  width: '36px',
+                  height: '36px',
+                  position: 'relative'
+                }}
+              >
+                <GitCompare size={16} />
+                <span style={{
+                  position: 'absolute',
+                  top: '-4px',
+                  right: '-4px',
+                  backgroundColor: 'var(--primary)',
+                  color: 'white',
+                  fontSize: '9px',
+                  fontWeight: 'bold',
+                  borderRadius: '50%',
+                  width: '15px',
+                  height: '15px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {comparisonList.length}
+                </span>
+              </button>
+            )}
+
+            <button
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+              className="btn-compact"
+              style={{
+                border: '1px solid var(--border-color)',
+                cursor: 'pointer',
+                padding: '6px',
                 borderRadius: '50%',
-                width: '16px',
-                height: '16px',
+                color: 'var(--text-main)',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                {cartCount}
-              </span>
-            )}
-          </button>
+                justifyContent: 'center',
+                backgroundColor: 'var(--bg-subtle)',
+                width: '36px',
+                height: '36px'
+              }}
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
+
+            <button 
+              onClick={onOpenCart}
+              aria-label="Shopping cart"
+              className="btn-compact"
+              style={{
+                border: '1px solid var(--border-color)',
+                cursor: 'pointer',
+                padding: '8px',
+                borderRadius: '50%',
+                color: 'var(--text-main)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'var(--bg-subtle)',
+                width: '38px',
+                height: '38px',
+                position: 'relative'
+              }}
+            >
+              <ShoppingCart size={18} />
+              {cartCount > 0 && (
+                <span style={{
+                  position: 'absolute',
+                  top: '-4px',
+                  right: '-4px',
+                  backgroundColor: 'var(--primary)',
+                  color: 'white',
+                  fontSize: '10px',
+                  fontWeight: 'bold',
+                  borderRadius: '50%',
+                  width: '16px',
+                  height: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Second Row: Full Width Search Bar */}

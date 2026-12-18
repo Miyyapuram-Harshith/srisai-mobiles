@@ -34,24 +34,24 @@ export class ErrorBoundary extends Component<Props, State> {
         <div style={{
           padding: '40px 20px',
           textAlign: 'center',
-          backgroundColor: '#0a0a0c',
-          color: '#ffffff',
-          minHeight: '100vh',
+          backgroundColor: 'var(--bg-app, #f4f6fc)',
+          color: 'var(--text-main, #0f172a)',
+          minHeight: '70vh',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          fontFamily: 'system-ui, -apple-system, sans-serif'
+          fontFamily: 'var(--font-body, system-ui, -apple-system, sans-serif)'
         }}>
-          <div style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
             gap: '10px',
             marginBottom: '20px'
           }}>
-            <img src="/logo.jpg" alt="Logo" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px solid #3b82f6' }} />
-            <h2 style={{ 
-              fontWeight: 800, 
+            <img src="/logo.jpg" alt="Sri Sai Mobiles" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '2px solid #3b82f6' }} />
+            <h2 style={{
+              fontWeight: 800,
               fontSize: '24px',
               background: 'linear-gradient(90deg, #3b82f6, #8b5cf6)',
               WebkitBackgroundClip: 'text',
@@ -62,22 +62,12 @@ export class ErrorBoundary extends Component<Props, State> {
             </h2>
           </div>
           <h3 style={{ fontSize: '20px', fontWeight: 700, margin: '0 0 10px 0' }}>Something went wrong.</h3>
-          <p style={{ color: '#9ca3af', fontSize: '14px', marginBottom: '24px', maxWidth: '360px', lineHeight: 1.5 }}>
+          <p style={{ color: 'var(--text-muted, #64748b)', fontSize: '14px', marginBottom: '24px', maxWidth: '360px', lineHeight: 1.5 }}>
             Please refresh the page to load the latest system assets and updates.
           </p>
-          <button 
-            onClick={() => window.location.reload()} 
-            style={{
-              padding: '12px 24px',
-              borderRadius: '12px',
-              border: 'none',
-              backgroundColor: '#3b82f6',
-              color: 'white',
-              fontWeight: 600,
-              fontSize: '13px',
-              cursor: 'pointer',
-              transition: 'background-color 0.2s'
-            }}
+          <button
+            onClick={() => window.location.reload()}
+            className="premium-btn btn-primary"
           >
             Refresh Page
           </button>

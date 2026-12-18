@@ -11,13 +11,32 @@ import { CommunicationManager } from './CommunicationManager';
 import { InstagramManager } from './InstagramManager';
 import { AccessoryManager } from './AccessoryManager';
 import { AuditLogManager } from './AuditLogManager';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { 
   LayoutDashboard, Smartphone, Image as ImageIcon, Flame, 
   Users, Bell, Home, Menu, X, ShieldCheck, Package, ChevronDown, ChevronRight,
-  MessageCircle, Camera, Tag, FileText
+  MessageCircle, Camera, Tag, FileText, LogIn, Lock
 } from 'lucide-react';
 
-export const AdminPortal: React.FC = () => {
+interface AdminPortalProps {
+  onOpenLogin?: () => void;
+}
+
+const ADMIN_TAB_TITLES: Record<string, string> = {
+  dashboard: 'Executive Dashboard',
+  orders: 'Order Management',
+  devices: 'Smartphone Catalog',
+  accessories: 'Accessories Catalog',
+  banners: 'Hero Banners Studio',
+  sales: 'Flash Sales Studio',
+  admins: 'Staff & Role Controls',
+  audit_logs: 'Employee Activity Tracking',
+  notifications: 'System Alerts',
+  communications: 'Communication Settings',
+  instagram: 'Instagram Showcase'
+};
+
+export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
   const { currentUser, navigateTo, notifications, orders, adminRole, setAdminRole, hasAnyUnsavedChanges, showToast } = useApp();
   const [activeSubRoute, setActiveSubRoute] = useState<'dashboard' | 'devices' | 'banners' | 'sales' | 'admins' | 'notifications' | 'orders' | 'communications' | 'instagram' | 'accessories' | 'audit_logs'>('dashboard');
   const [ordersFilter, setOrdersFilter] = useState<string>('all');
@@ -42,17 +61,21 @@ export const AdminPortal: React.FC = () => {
     }
   };
 
-  // Security Verification: Lock out non-admins
-  useEffect(() => {
-    if (!currentUser || currentUser.role === 'customer') {
-      navigateTo('home');
-    }
-  }, [currentUser]);
+  const canAccessCatalog = adminRole === 'super_admin' || adminRole === 'manager' || adminRole === 'catalog_manager';
+  const canAccessAlerts = adminRole === 'super_admin' || adminRole === 'manager' || adminRole === 'sales_staff' || adminRole === 'order_manager' || adminRole === 'support_agent';
 
   // Permissions path guard
   useEffect(() => {
-    if (activeSubRoute === 'devices' || activeSubRoute === 'banners' || activeSubRoute === 'sales' || activeSubRoute === 'communications' || activeSubRoute === 'accessories' || activeSubRoute === 'instagram') {
-      if (adminRole !== 'super_admin' && adminRole !== 'manager' && adminRole !== 'catalog_manager') {
+    if (!currentUser || currentUser.role === 'customer') return;
+    if (
+      activeSubRoute === 'devices' ||
+      activeSubRoute === 'banners' ||
+      activeSubRoute === 'sales' ||
+      activeSubRoute === 'communications' ||
+      activeSubRoute === 'accessories' ||
+      activeSubRoute === 'instagram'
+    ) {
+      if (!canAccessCatalog) {
         setActiveSubRoute('orders');
       }
     }
@@ -61,17 +84,47 @@ export const AdminPortal: React.FC = () => {
         setActiveSubRoute('orders');
       }
     }
-    if (activeSubRoute === 'notifications') {
-      if (adminRole === 'delivery_staff') {
-        setActiveSubRoute('orders');
-      }
+    if (activeSubRoute === 'notifications' && !canAccessAlerts) {
+      setActiveSubRoute('orders');
     }
-  }, [adminRole, activeSubRoute]);
+  }, [currentUser, adminRole, activeSubRoute, canAccessCatalog, canAccessAlerts]);
 
   if (!currentUser || currentUser.role === 'customer') {
     return (
-      <div style={{ padding: '80px 20px', textAlign: 'center' }}>
-        <h2>Checking credentials...</h2>
+      <div className="admin-auth-gate animate-fade">
+        <div className="glass-card admin-auth-card">
+          <div className="admin-auth-icon">
+            <Lock size={26} />
+          </div>
+          <h1 style={{ fontSize: '22px', fontWeight: 800, margin: '0 0 8px 0' }}>
+            Sri Sai Mobiles Admin Portal
+          </h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13.5px', lineHeight: 1.55, margin: '0 0 22px 0' }}>
+            {currentUser
+              ? `Signed in as ${currentUser.email} (Customer account). Sign in with an authorized administrator email to manage catalog, banners, and orders.`
+              : 'Sign in with your administrator email via OTP verification to access catalog inventory, banners, flash sales, and order controls.'}
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+            <button
+              type="button"
+              className="premium-btn btn-primary"
+              onClick={() => (onOpenLogin ? onOpenLogin() : navigateTo('home'))}
+              style={{ width: '100%' }}
+            >
+              <LogIn size={16} />
+              <span>{currentUser ? 'Switch to Admin Account' : 'Sign In as Admin'}</span>
+            </button>
+            <button
+              type="button"
+              className="premium-btn btn-secondary"
+              onClick={() => navigateTo('home')}
+              style={{ width: '100%' }}
+            >
+              <Home size={16} />
+              <span>Return to Storefront</span>
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -156,21 +209,26 @@ export const AdminPortal: React.FC = () => {
             </div>
           </div>
           
-          {/* Permission Switcher Widget */}
-          <div style={{ marginTop: '4px' }}>
-            <label style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>Role Simulator (Test Permissions)</label>
-            <select
-              value={adminRole}
-              onChange={(e) => setAdminRole(e.target.value as any)}
-              className="input-field"
-              style={{ fontSize: '11px', padding: '4px 8px', height: '28px', width: '100%', cursor: 'pointer' }}
-            >
-              <option value="super_admin">Super Admin (Full Access)</option>
-              <option value="manager">Manager (Inventory + Orders)</option>
-              <option value="sales_staff">Sales Staff (Orders Only)</option>
-              <option value="delivery_staff">Delivery Staff (Updates Only)</option>
-            </select>
-          </div>
+          {/* Permission Switcher Widget (Super Admin only) */}
+          {currentUser.role === 'super_admin' && (
+            <div style={{ marginTop: '4px' }}>
+              <label style={{ fontSize: '9px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>Role Simulator (Test Permissions)</label>
+              <select
+                value={adminRole}
+                onChange={(e) => setAdminRole(e.target.value as any)}
+                className="input-field"
+                style={{ fontSize: '11px', padding: '4px 8px', height: '28px', width: '100%', cursor: 'pointer' }}
+              >
+                <option value="super_admin">Super Admin (Full Access)</option>
+                <option value="manager">Manager (Inventory + Orders)</option>
+                <option value="catalog_manager">Catalog Manager (Products &amp; Banners)</option>
+                <option value="order_manager">Order Manager (Orders)</option>
+                <option value="sales_staff">Sales Staff (Orders &amp; Alerts)</option>
+                <option value="support_agent">Support Agent (Orders &amp; Alerts)</option>
+                <option value="delivery_staff">Delivery Staff (Dispatches)</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Navigation list */}
@@ -282,7 +340,7 @@ export const AdminPortal: React.FC = () => {
           </div>
 
           {/* Manage Devices */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('devices')}
               style={{
@@ -307,7 +365,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Accessories */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('accessories')}
               style={{
@@ -332,7 +390,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Banners */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('banners')}
               style={{
@@ -357,7 +415,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Flash Sales */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('sales')}
               style={{
@@ -432,7 +490,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Alerts Notifications */}
-          {(adminRole === 'super_admin' || adminRole === 'manager' || adminRole === 'sales_staff') && (
+          {canAccessAlerts && (
             <button
               onClick={() => handleSubRouteSwitch('notifications')}
               style={{
@@ -471,7 +529,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Comm Settings */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('communications')}
               style={{
@@ -496,7 +554,7 @@ export const AdminPortal: React.FC = () => {
           )}
 
           {/* Instagram Feed */}
-          {(adminRole === 'super_admin' || adminRole === 'manager') && (
+          {canAccessCatalog && (
             <button
               onClick={() => handleSubRouteSwitch('instagram')}
               style={{
@@ -560,28 +618,57 @@ export const AdminPortal: React.FC = () => {
 
       {/* Main Administrative Screen Area */}
       <main className="admin-main">
-        {/* Toggle Button */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="admin-nav-toggle btn-compact"
-        >
-          {sidebarOpen ? <X size={14} /> : <Menu size={14} />}
-          <span>{sidebarOpen ? 'Hide Navigation' : 'Admin Menu'}</span>
-        </button>
+        {/* Sticky Admin Workspace Header Bar */}
+        <header className="admin-topbar glass">
+          <div className="admin-topbar-left">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              className="admin-nav-toggle btn-compact"
+            >
+              {sidebarOpen ? <X size={15} /> : <Menu size={15} />}
+              <span>{sidebarOpen ? 'Hide Menu' : 'Admin Menu'}</span>
+            </button>
+            <div className="admin-topbar-title-wrap">
+              <span className="admin-topbar-title">{ADMIN_TAB_TITLES[activeSubRoute] || 'Admin Portal'}</span>
+              <span className="admin-role-chip">{adminRole.replace('_', ' ')}</span>
+            </div>
+          </div>
 
-        <div key={activeSubRoute} className="animate-fade">
-          {activeSubRoute === 'dashboard' && <AdminDashboard />}
-          {activeSubRoute === 'devices' && <DeviceManager />}
-          {activeSubRoute === 'accessories' && <AccessoryManager />}
-          {activeSubRoute === 'banners' && <BannerManager />}
-          {activeSubRoute === 'sales' && <FlashSaleManager />}
-          {activeSubRoute === 'instagram' && <InstagramManager />}
-          {activeSubRoute === 'admins' && <AdminManager />}
-          {activeSubRoute === 'notifications' && <NotificationCenter />}
-          {activeSubRoute === 'orders' && <OrderManager defaultFilter={ordersFilter} />}
-          {activeSubRoute === 'communications' && <CommunicationManager />}
-          {activeSubRoute === 'audit_logs' && <AuditLogManager />}
-        </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (hasAnyUnsavedChanges) {
+                if (window.confirm("You have unsaved changes in the admin panel. Leaving will discard them. Are you sure you want to proceed?")) {
+                  navigateTo('home');
+                }
+              } else {
+                navigateTo('home');
+              }
+            }}
+            className="premium-btn btn-secondary btn-compact"
+            style={{ fontSize: '12px', padding: '7px 12px', borderRadius: '10px' }}
+          >
+            <Home size={14} />
+            <span className="desktop-only">Storefront</span>
+          </button>
+        </header>
+
+        <ErrorBoundary key={activeSubRoute}>
+          <div className="animate-fade">
+            {activeSubRoute === 'dashboard' && <AdminDashboard />}
+            {activeSubRoute === 'devices' && <DeviceManager />}
+            {activeSubRoute === 'accessories' && <AccessoryManager />}
+            {activeSubRoute === 'banners' && <BannerManager />}
+            {activeSubRoute === 'sales' && <FlashSaleManager />}
+            {activeSubRoute === 'instagram' && <InstagramManager />}
+            {activeSubRoute === 'admins' && <AdminManager />}
+            {activeSubRoute === 'notifications' && <NotificationCenter />}
+            {activeSubRoute === 'orders' && <OrderManager defaultFilter={ordersFilter} />}
+            {activeSubRoute === 'communications' && <CommunicationManager />}
+            {activeSubRoute === 'audit_logs' && <AuditLogManager />}
+          </div>
+        </ErrorBoundary>
       </main>
 
     </div>
