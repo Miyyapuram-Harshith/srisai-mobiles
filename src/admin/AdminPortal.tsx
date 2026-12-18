@@ -198,13 +198,13 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
               fontWeight: 800,
               fontSize: '16px'
             }}>
-              {currentUser.email.slice(0, 2).toUpperCase()}
+              {(currentUser.email || 'Admin').slice(0, 2).toUpperCase()}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <span style={{ fontSize: '13px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{currentUser.email.split('@')[0]}</span>
+              <span style={{ fontSize: '13px', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(currentUser.email || 'Admin').split('@')[0]}</span>
               <span style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '3px' }}>
                 <ShieldCheck size={11} />
-                <span>{adminRole.replace('_', ' ').toUpperCase()}</span>
+                <span>{String(adminRole || 'admin').replace(/_/g, ' ').toUpperCase()}</span>
               </span>
             </div>
           </div>

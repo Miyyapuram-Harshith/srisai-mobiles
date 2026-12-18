@@ -93,8 +93,8 @@ export const computeFieldDiffs = <T extends Record<string, any>>(
 };
 
 export const formatDiffSummary = (diffs: AuditFieldDiff[], maxItems = 3): string => {
-  if (!diffs || diffs.length === 0) return 'No field changes';
-  const shown = diffs.slice(0, maxItems).map(d => `${d.label}: ${d.before} → ${d.after}`);
+  if (!Array.isArray(diffs) || diffs.length === 0) return 'No field changes';
+  const shown = diffs.slice(0, maxItems).map(d => `${d?.label || 'Field'}: ${d?.before ?? ''} → ${d?.after ?? ''}`);
   if (diffs.length > maxItems) {
     shown.push(`+${diffs.length - maxItems} more`);
   }
@@ -134,12 +134,14 @@ export const AUDIT_SEVERITY_META: Record<AuditSeverity, { label: string; color: 
 };
 
 export const resolveAuditLogMeta = (log: AuditLog) => {
-  const roleKey = String(log.actorRole || (log.adminName.toLowerCase().includes('super') ? 'super_admin' : 'admin')).toLowerCase();
+  const safeAdminName = String(log?.adminName || 'Admin');
+  const safeAction = String(log?.action || '');
+  const roleKey = String(log?.actorRole || (safeAdminName.toLowerCase().includes('super') ? 'super_admin' : 'admin')).toLowerCase();
   const role = AUDIT_ROLE_META[roleKey] || { label: roleKey.replace(/_/g, ' '), color: '#475569', bg: 'rgba(148, 163, 184, 0.14)' };
 
-  let moduleKey: AuditModule = log.module || 'system';
-  if (!log.module) {
-    const lower = log.action.toLowerCase();
+  let moduleKey: AuditModule = log?.module || 'system';
+  if (!log?.module) {
+    const lower = safeAction.toLowerCase();
     if (lower.includes('order') || lower.includes('refund') || lower.includes('invoice') || lower.includes('sms')) moduleKey = 'orders';
     else if (lower.includes('smartphone') || lower.includes('device') || lower.includes('catalog')) moduleKey = 'devices';
     else if (lower.includes('accessory')) moduleKey = 'accessories';
@@ -151,7 +153,7 @@ export const resolveAuditLogMeta = (log: AuditLog) => {
   }
   const moduleMeta = AUDIT_MODULE_META[moduleKey] || AUDIT_MODULE_META.system;
 
-  const severityKey: AuditSeverity = log.severity || 'info';
+  const severityKey: AuditSeverity = log?.severity || 'info';
   const severity = AUDIT_SEVERITY_META[severityKey] || AUDIT_SEVERITY_META.info;
 
   return { roleKey, role, moduleKey, moduleMeta, severityKey, severity };

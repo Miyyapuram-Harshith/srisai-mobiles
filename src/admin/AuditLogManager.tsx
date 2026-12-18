@@ -76,23 +76,28 @@ export const AuditLogManager: React.FC = () => {
 
   const filteredLogs = baseList.filter(log => {
     const meta = resolveAuditLogMeta(log);
+    const q = searchTerm.toLowerCase();
+    const safeAction = String(log.action || '');
+    const safeActor = String(log.adminName || '');
+    const safeIp = String(log.ipAddress || '');
+    const safeChanges = Array.isArray(log.changes) ? log.changes : [];
     const matchesSearch =
       !searchTerm.trim() ||
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.summary || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.entityLabel || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.adminName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.actorEmail || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.ipAddress.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (log.changes || []).some(
+      safeAction.toLowerCase().includes(q) ||
+      String(log.summary || '').toLowerCase().includes(q) ||
+      String(log.entityLabel || '').toLowerCase().includes(q) ||
+      safeActor.toLowerCase().includes(q) ||
+      String(log.actorEmail || '').toLowerCase().includes(q) ||
+      safeIp.toLowerCase().includes(q) ||
+      safeChanges.some(
         c =>
-          c.label.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          c.before.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          c.after.toLowerCase().includes(searchTerm.toLowerCase())
+          String(c?.label || '').toLowerCase().includes(q) ||
+          String(c?.before || '').toLowerCase().includes(q) ||
+          String(c?.after || '').toLowerCase().includes(q)
       );
 
     const matchesRole = roleFilter === 'all' || meta.roleKey === roleFilter;
-    const matchesAdmin = adminFilter === 'all' || log.adminName === adminFilter;
+    const matchesAdmin = adminFilter === 'all' || safeActor === adminFilter;
     const matchesModule = moduleFilter === 'all' || meta.moduleKey === moduleFilter;
     const matchesSeverity = severityFilter === 'all' || meta.severityKey === severityFilter;
     const matchesDate = !dateFilter || log.date === new Date(dateFilter).toLocaleDateString('en-IN');
@@ -105,19 +110,20 @@ export const AuditLogManager: React.FC = () => {
     const escapeCsv = (val: string) => `"${String(val || '').replace(/"/g, '""')}"`;
     const rows = filteredLogs.map(log => {
       const meta = resolveAuditLogMeta(log);
-      const changesText = (log.changes || []).map(c => `${c.label}: ${c.before} -> ${c.after}`).join(' | ');
+      const safeChanges = Array.isArray(log.changes) ? log.changes : [];
+      const changesText = safeChanges.map(c => `${c?.label || ''}: ${c?.before ?? ''} -> ${c?.after ?? ''}`).join(' | ');
       return [
-        log.date,
-        log.time,
-        log.adminName,
+        log.date || '',
+        log.time || '',
+        log.adminName || 'Admin',
         log.actorEmail || '',
         meta.role.label,
         meta.moduleMeta.label,
         meta.severity.label,
         log.entityLabel || log.entityId || '',
-        log.action,
+        log.action || '',
         changesText || log.summary || '',
-        log.ipAddress,
+        log.ipAddress || '',
       ].map(escapeCsv).join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');
@@ -132,13 +138,17 @@ export const AuditLogManager: React.FC = () => {
   };
 
   // Unique staff actors across logs
-  const uniqueActors = Array.from(new Set(auditLogs.map(l => l.adminName)));
+  const uniqueActors = Array.from(new Set(auditLogs.map(l => String(l?.adminName || 'Admin'))));
   const actorCards = uniqueActors.map(actorName => {
-    const logsForActor = auditLogs.filter(l => l.adminName === actorName);
+    const logsForActor = auditLogs.filter(l => String(l?.adminName || 'Admin') === actorName);
     const latest = logsForActor[0];
     const resolvedMeta = latest ? resolveAuditLogMeta(latest) : null;
+    const actorLower = actorName.toLowerCase();
+    const emailLower = String(latest?.actorEmail || actorName).toLowerCase();
     const matchingAdmin = admins.find(
-      a => a.name.toLowerCase() === actorName.toLowerCase() || a.email.toLowerCase() === (latest?.actorEmail || actorName).toLowerCase()
+      a =>
+        String(a?.name || '').toLowerCase() === actorLower ||
+        String(a?.email || '').toLowerCase() === emailLower
     );
     const modulesTouched = Array.from(new Set(logsForActor.map(l => resolveAuditLogMeta(l).moduleMeta.label))).slice(0, 3);
     const criticalCount = logsForActor.filter(l => resolveAuditLogMeta(l).severityKey === 'critical').length;
@@ -151,12 +161,12 @@ export const AuditLogManager: React.FC = () => {
       actionCount: logsForActor.length,
       criticalCount,
       modulesTouched,
-      lastActive: latest ? `${latest.date} @ ${latest.time}` : 'N/A',
+      lastActive: latest ? `${latest.date || ''} @ ${latest.time || ''}` : 'N/A',
     };
   });
 
   const criticalEventsCount = auditLogs.filter(l => resolveAuditLogMeta(l).severityKey === 'critical').length;
-  const totalFieldMutations = auditLogs.reduce((acc, l) => acc + (l.changes?.length || 0), 0);
+  const totalFieldMutations = auditLogs.reduce((acc, l) => acc + (Array.isArray(l?.changes) ? l.changes.length : 0), 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -372,7 +382,8 @@ export const AuditLogManager: React.FC = () => {
               <tbody>
                 {filteredLogs.map(log => {
                   const meta = resolveAuditLogMeta(log);
-                  const hasDiffs = Boolean(log.changes && log.changes.length > 0);
+                  const safeChanges = Array.isArray(log.changes) ? log.changes : [];
+                  const hasDiffs = safeChanges.length > 0;
                   const isExpanded = Boolean(expandedLogIds[log.id]);
                   return (
                     <React.Fragment key={log.id}>
@@ -382,7 +393,7 @@ export const AuditLogManager: React.FC = () => {
                           <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>{log.time}</div>
                         </td>
                         <td style={{ padding: '12px 14px' }}>
-                          <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{log.adminName}</div>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{log.adminName || 'Admin'}</div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
                             <span
                               className="audit-role-badge"
@@ -414,16 +425,16 @@ export const AuditLogManager: React.FC = () => {
                         </td>
                         <td style={{ padding: '12px 14px', maxWidth: '420px' }}>
                           <div style={{ fontWeight: 700, color: 'var(--text-main)', lineHeight: 1.35 }}>
-                            {log.action}
+                            {log.action || 'Operational Change'}
                           </div>
                           {(log.summary || hasDiffs) && (
                             <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.4 }}>
-                              {log.summary || formatDiffSummary(log.changes || [])}
+                              {log.summary || formatDiffSummary(safeChanges)}
                             </div>
                           )}
                         </td>
                         <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
-                          <code className="audit-ip-code">{log.ipAddress}</code>
+                          <code className="audit-ip-code">{log.ipAddress || 'edge-session'}</code>
                         </td>
                         <td style={{ padding: '12px 14px', textAlign: 'right' }}>
                           {hasDiffs ? (
@@ -432,7 +443,7 @@ export const AuditLogManager: React.FC = () => {
                               onClick={() => toggleExpand(log.id)}
                               className="btn-compact audit-expand-btn"
                             >
-                              <span>{log.changes!.length}</span>
+                              <span>{safeChanges.length}</span>
                               {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                             </button>
                           ) : (
@@ -445,7 +456,7 @@ export const AuditLogManager: React.FC = () => {
                         <tr style={{ backgroundColor: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-color)' }}>
                           <td colSpan={6} style={{ padding: '12px 18px' }}>
                             <div className="audit-diff-panel">
-                              {log.changes!.map((diff, idx) => (
+                              {safeChanges.map((diff, idx) => (
                                 <div key={`${log.id}-${diff.field}-${idx}`} className="audit-diff-row">
                                   <span className="audit-diff-field">{diff.label}</span>
                                   <span className="audit-diff-before">{diff.before}</span>
@@ -468,7 +479,8 @@ export const AuditLogManager: React.FC = () => {
           <div className="mobile-only-flex audit-mobile-list">
             {filteredLogs.map(log => {
               const meta = resolveAuditLogMeta(log);
-              const hasDiffs = Boolean(log.changes && log.changes.length > 0);
+              const safeChanges = Array.isArray(log.changes) ? log.changes : [];
+              const hasDiffs = safeChanges.length > 0;
               const isExpanded = Boolean(expandedLogIds[log.id]);
               return (
                 <div key={log.id} className="audit-mobile-card">
@@ -490,11 +502,11 @@ export const AuditLogManager: React.FC = () => {
                     <span className="audit-mobile-time">{log.date} • {log.time}</span>
                   </div>
 
-                  <div className="audit-mobile-action">{log.action}</div>
+                  <div className="audit-mobile-action">{log.action || 'Operational Change'}</div>
 
                   {(log.summary || hasDiffs) && (
                     <div className="audit-mobile-summary">
-                      {log.summary || formatDiffSummary(log.changes || [])}
+                      {log.summary || formatDiffSummary(safeChanges)}
                     </div>
                   )}
 
@@ -505,14 +517,14 @@ export const AuditLogManager: React.FC = () => {
                       className="btn-compact audit-expand-btn"
                       style={{ alignSelf: 'flex-start' }}
                     >
-                      <span>{isExpanded ? 'Hide exact field diffs' : `Inspect ${log.changes!.length} field change${log.changes!.length === 1 ? '' : 's'}`}</span>
+                      <span>{isExpanded ? 'Hide exact field diffs' : `Inspect ${safeChanges.length} field change${safeChanges.length === 1 ? '' : 's'}`}</span>
                       {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                     </button>
                   )}
 
                   {isExpanded && hasDiffs && (
                     <div className="audit-diff-panel">
-                      {log.changes!.map((diff, idx) => (
+                      {safeChanges.map((diff, idx) => (
                         <div key={`${log.id}-m-${diff.field}-${idx}`} className="audit-diff-row">
                           <span className="audit-diff-field">{diff.label}</span>
                           <span className="audit-diff-before">{diff.before}</span>
@@ -525,10 +537,10 @@ export const AuditLogManager: React.FC = () => {
 
                   <div className="audit-mobile-foot">
                     <span>
-                      <strong>{log.adminName}</strong>
+                      <strong>{log.adminName || 'Admin'}</strong>
                       {log.actorEmail ? ` (${log.actorEmail})` : ''}
                     </span>
-                    <code className="audit-ip-code">{log.ipAddress}</code>
+                    <code className="audit-ip-code">{log.ipAddress || 'edge-session'}</code>
                   </div>
                 </div>
               );

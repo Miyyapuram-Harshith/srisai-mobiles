@@ -401,7 +401,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
             if (opsModuleFilter !== 'all' && meta.moduleKey !== opsModuleFilter) return false;
             if (opsSearch.trim()) {
               const q = opsSearch.trim().toLowerCase();
-              const hay = `${log.action} ${log.summary || ''} ${log.adminName} ${log.actorEmail || ''} ${log.entityLabel || ''} ${(log.changes || []).map(c => `${c.label} ${c.before} ${c.after}`).join(' ')}`.toLowerCase();
+              const safeChanges = Array.isArray(log.changes) ? log.changes : [];
+              const hay = `${log.action || ''} ${log.summary || ''} ${log.adminName || ''} ${log.actorEmail || ''} ${log.entityLabel || ''} ${safeChanges.map(c => `${c?.label || ''} ${c?.before || ''} ${c?.after || ''}`).join(' ')}`.toLowerCase();
               if (!hay.includes(q)) return false;
             }
             return true;
@@ -504,7 +505,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
                 {filteredOpsLogs.length > 0 ? (
                   filteredOpsLogs.slice(0, 25).map(log => {
                     const meta = resolveAuditLogMeta(log);
-                    const hasDiffs = Boolean(log.changes && log.changes.length > 0);
+                    const hasDiffs = Array.isArray(log.changes) && log.changes.length > 0;
                     const expanded = Boolean(expandedOpsIds[log.id]);
                     return (
                       <div key={log.id} className={`ops-event-item sev-${meta.severityKey}`}>

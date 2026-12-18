@@ -175,6 +175,19 @@ async function fetchWithTimeout(promise: Promise<any>, timeoutMs = 4000): Promis
   ]);
 }
 
+function safeReadSessionJson<T>(key: string, fallback: T, isArrayExpected = false): T {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (isArrayExpected && !Array.isArray(parsed)) return fallback;
+    if (!isArrayExpected && (parsed === null || typeof parsed !== 'object')) return fallback;
+    return parsed as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Database loading & error states
   const [dbLoading, setDbLoading] = useState(false);
@@ -207,32 +220,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return hash || 'home';
   });
 
-  // Core databases
-  const [currentUser, setCurrentUserState] = useState<UserSession | null>(() => {
-    const saved = sessionStorage.getItem('srisai_session');
-    return saved ? JSON.parse(saved) : null;
-  });
+  // Core databases (safe sessionStorage deserialization prevents crashes on legacy/corrupted browser cache)
+  const [currentUser, setCurrentUserState] = useState<UserSession | null>(() =>
+    safeReadSessionJson<UserSession | null>('srisai_session', null)
+  );
 
   const [devices, setDevices] = useState<Device[]>(() => {
-    const saved = sessionStorage.getItem('srisai_devices');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return INITIAL_DEVICES;
+    const parsed = safeReadSessionJson<Device[]>('srisai_devices', [], true);
+    return parsed.length > 0 ? parsed : INITIAL_DEVICES;
   });
 
   const [banners, setBanners] = useState<Banner[]>(() => {
-    const saved = sessionStorage.getItem('srisai_banners');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
-    }
-    return INITIAL_BANNERS;
+    const parsed = safeReadSessionJson<Banner[]>('srisai_banners', [], true);
+    return parsed.length > 0 ? parsed : INITIAL_BANNERS;
   });
   const [flashSales, setFlashSales] = useState<FlashSale[]>(INITIAL_FLASH_SALES);
   const [admins, setAdmins] = useState<AdminUser[]>(INITIAL_ADMINS);
@@ -242,47 +242,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Resolved database UUID for the current user (looked up by email)
   const [userDbId, setUserDbId] = useState<string | null>(null);
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [comparisonList, setComparisonList] = useState<string[]>(() => {
-    const saved = sessionStorage.getItem('srisai_compare');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [comparisonList, setComparisonList] = useState<string[]>(() =>
+    safeReadSessionJson<string[]>('srisai_compare', [], true)
+  );
   const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = sessionStorage.getItem('srisai_orders');
-    return saved ? JSON.parse(saved) : INITIAL_ORDERS;
+    const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
+    return parsed.length > 0 ? parsed : INITIAL_ORDERS;
   });
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    const saved = sessionStorage.getItem('srisai_audit_logs');
-    if (saved) return JSON.parse(saved);
+    const parsed = safeReadSessionJson<AuditLog[]>('srisai_audit_logs', [], true);
+    if (parsed.length > 0) return parsed;
     return [
       {
         id: 'audit-1',
         adminName: 'SriSai Super Admin',
+        actorRole: 'super_admin',
+        module: 'system',
+        severity: 'info',
         action: 'System Initialized & Configured Seed Catalog',
         date: new Date().toLocaleDateString('en-IN'),
         time: '10:00 AM',
-        ipAddress: '192.168.1.1'
+        ipAddress: 'edge-session'
       }
     ];
   });
 
   const [adminRole, setAdminRole] = useState<PermissionRole>(() => {
-    const savedSession = sessionStorage.getItem('srisai_session');
-    if (savedSession) {
-      try {
-        const parsed = JSON.parse(savedSession);
-        if (parsed && parsed.role && parsed.role !== 'customer') {
-          return parsed.role;
-        }
-      } catch (e) {}
+    const parsed = safeReadSessionJson<UserSession | null>('srisai_session', null);
+    if (parsed && parsed.role && parsed.role !== 'customer') {
+      return parsed.role;
     }
     const saved = sessionStorage.getItem('srisai_admin_role');
     return (saved as PermissionRole) || 'super_admin';
   });
 
-  const [whatsAppSettings, setWhatsAppSettings] = useState<WhatsAppSettings>(() => {
-    const saved = sessionStorage.getItem('srisai_whatsapp_settings');
-    if (saved) return JSON.parse(saved);
-    return {
+  const [whatsAppSettings, setWhatsAppSettings] = useState<WhatsAppSettings>(() =>
+    safeReadSessionJson<WhatsAppSettings>('srisai_whatsapp_settings', {
       enabled: true,
       countryCode: '91',
       salesNumber: '8688303048',
@@ -300,24 +295,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cartTemplate: "Hello Sri Sai Mobiles,\nI would like assistance with my cart items.",
       orderTemplate: "Hello Sri Sai Mobiles,\nI need help regarding my order.\n\nOrder ID: {order_id}\nPhone Number: {phone}",
       generalTemplate: "Hello Sri Sai Mobiles,\nI need assistance regarding your devices."
-    };
-  });
+    })
+  );
 
-  const [whatsAppAnalytics, setWhatsAppAnalytics] = useState<WhatsAppAnalytics>(() => {
-    const saved = sessionStorage.getItem('srisai_whatsapp_analytics');
-    if (saved) return JSON.parse(saved);
-    return {
+  const [whatsAppAnalytics, setWhatsAppAnalytics] = useState<WhatsAppAnalytics>(() =>
+    safeReadSessionJson<WhatsAppAnalytics>('srisai_whatsapp_analytics', {
       totalClicks: 0,
       productClicks: 0,
       cartClicks: 0,
       orderClicks: 0,
       mostContactedProducts: {}
-    };
-  });
+    })
+  );
 
   const [notifications, setNotifications] = useState<SystemNotification[]>(() => {
-    const saved = sessionStorage.getItem('srisai_notifications');
-    if (saved) return JSON.parse(saved);
+    const parsed = safeReadSessionJson<SystemNotification[]>('srisai_notifications', [], true);
+    if (parsed.length > 0) return parsed;
     return [
       {
         id: 'notif-1',
@@ -331,24 +324,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [searchHistory, setSearchHistory] = useState<string[]>(() => {
-    const saved = sessionStorage.getItem('srisai_search_history');
-    return saved ? JSON.parse(saved) : ['iPhone', 'Galaxy Ultra', 'OnePlus 12'];
+    const parsed = safeReadSessionJson<string[]>('srisai_search_history', [], true);
+    return parsed.length > 0 ? parsed : ['iPhone', 'Galaxy Ultra', 'OnePlus 12'];
   });
 
-  const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() => {
-    const saved = sessionStorage.getItem('srisai_recently_viewed');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>(() =>
+    safeReadSessionJson<string[]>('srisai_recently_viewed', [], true)
+  );
 
   const [instagramPosts, setInstagramPosts] = useState<InstagramPost[]>(() => {
-    const saved = sessionStorage.getItem('srisai_instagram_posts');
-    return saved ? JSON.parse(saved) : INITIAL_INSTAGRAM_POSTS;
+    const parsed = safeReadSessionJson<InstagramPost[]>('srisai_instagram_posts', [], true);
+    return parsed.length > 0 ? parsed : INITIAL_INSTAGRAM_POSTS;
   });
   const [accessories, setAccessories] = useState<Accessory[]>(INITIAL_ACCESSORIES);
 
-  const [instagramSettings, setInstagramSettings] = useState<InstagramSettings>(() => {
-    const saved = sessionStorage.getItem('srisai_instagram_settings');
-    return saved ? JSON.parse(saved) : {
+  const [instagramSettings, setInstagramSettings] = useState<InstagramSettings>(() =>
+    safeReadSessionJson<InstagramSettings>('srisai_instagram_settings', {
       showSection: true,
       sectionTitle: '📸 Latest From Instagram',
       sectionSubtitle: 'Join 40,000+ followers and stay updated with our latest arrivals and offers.',
@@ -360,8 +351,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showSectionTitle: true,
       followHandle: '@sri_sai_mobiles3048',
       followersCount: '40K+'
-    };
-  });
+    })
+  );
 
   // Listen to hash router changes
   useEffect(() => {
@@ -433,24 +424,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setOrders(mapped);
         sessionStorage.setItem('srisai_orders', JSON.stringify(mapped));
       } else {
-        const saved = sessionStorage.getItem('srisai_orders');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && parsed.length > 0) {
-            setOrders(parsed);
-            return;
-          }
+        const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
+        if (parsed.length > 0) {
+          setOrders(parsed);
+          return;
         }
         setOrders(INITIAL_ORDERS);
       }
     } catch (err) {
       console.warn('Orders query failed. Falling back to local/seed state:', err);
-      const saved = sessionStorage.getItem('srisai_orders');
-      if (saved) {
-        setOrders(JSON.parse(saved));
-      } else {
-        setOrders(INITIAL_ORDERS);
-      }
+      const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
+      setOrders(parsed.length > 0 ? parsed : INITIAL_ORDERS);
     }
   };
 

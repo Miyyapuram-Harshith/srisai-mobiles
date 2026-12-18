@@ -407,9 +407,9 @@ export const Header: React.FC<HeaderProps> = ({
                     fontWeight: 'bold',
                     fontSize: '10px'
                   }}>
-                    {currentUser.email[0].toUpperCase()}
+                    {(currentUser.email?.[0] || 'U').toUpperCase()}
                   </div>
-                  <span className="desktop-only">{currentUser.email.split('@')[0]}</span>
+                  <span className="desktop-only">{(currentUser.email || 'Account').split('@')[0]}</span>
                 </div>
               )}
 
