@@ -18,6 +18,7 @@ const JSON_FIELDS: Record<string, string[]> = {
   cart_items: [],
   compare_items: [],
   instagram_posts: [],
+  audit_logs: ['changes', 'metadata'],
   dashboard_analytics: [],
   inventory: [],
 };

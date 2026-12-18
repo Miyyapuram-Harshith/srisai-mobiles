@@ -85,7 +85,7 @@ interface AppContextType {
   
   // Audit Logs
   auditLogs: AuditLog[];
-  addAuditLog: (action: string, adminName: string) => void;
+  addAuditLog: (action: string, adminName?: string, details?: Partial<Omit<AuditLog, 'id' | 'action'>>) => void;
   clearAuditLogs: () => void;
 
   // Permissions switch
@@ -155,6 +155,7 @@ interface AppContextType {
   refetchSettings: () => Promise<void>;
   refetchInstagram: () => Promise<void>;
   refetchAdmins: () => Promise<void>;
+  refetchAuditLogs: () => Promise<void>;
 
   // Notifications
   addNotification: (type: SystemNotification['type'], message: string, meta?: SystemNotification['meta']) => void;
@@ -564,7 +565,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         refetchFlashSales(),
         refetchAccessories(),
         refetchSettings(),
-        refetchInstagram()
+        refetchInstagram(),
+        refetchAuditLogs()
       ]);
 
     } catch (err: any) {
@@ -1287,19 +1289,149 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addAuditLog(`Registered customer call log for Order ${orderId}`, call.staffName);
   };
   
-  const addAuditLog = (action: string, adminName: string) => {
-    const log: AuditLog = {
-      id: `audit-${Date.now()}`,
-      adminName,
-      action,
-      date: new Date().toLocaleDateString('en-IN'),
-      time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-      ipAddress: `192.168.1.${Math.floor(2 + Math.random() * 254)}`
+  const mapDbAuditToAuditLog = (row: any): AuditLog => {
+    const createdDate = row.created_at ? new Date(row.created_at) : new Date();
+    return {
+      id: row.id,
+      adminName: row.admin_name || row.adminName || 'Admin',
+      actorEmail: row.actor_email || row.actorEmail || undefined,
+      actorRole: row.actor_role || row.actorRole || 'admin',
+      module: row.module || 'system',
+      entityType: row.entity_type || row.entityType || undefined,
+      entityId: row.entity_id || row.entityId || undefined,
+      entityLabel: row.entity_label || row.entityLabel || undefined,
+      action: row.action,
+      summary: row.summary || undefined,
+      severity: row.severity || 'info',
+      changes: Array.isArray(row.changes) ? row.changes : [],
+      userAgent: row.user_agent || row.userAgent || undefined,
+      date: row.date_label || row.date || createdDate.toLocaleDateString('en-IN'),
+      time:
+        row.time_label ||
+        row.time ||
+        createdDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      createdAt: row.created_at || row.createdAt,
+      ipAddress: row.ip_address || row.ipAddress || 'edge-session',
     };
-    setAuditLogs(prev => [log, ...prev]);
   };
-  
-  const clearAuditLogs = () => setAuditLogs([]);
+
+  const refetchAuditLogs = async () => {
+    try {
+      const data = await api.get<any[]>('/api/audit-logs?limit=300');
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data.map(mapDbAuditToAuditLog);
+        setAuditLogs(prev => {
+          const merged = new Map<string, AuditLog>();
+          for (const item of mapped) merged.set(item.id, item);
+          for (const localItem of prev) {
+            if (!merged.has(localItem.id)) merged.set(localItem.id, localItem);
+          }
+          return Array.from(merged.values())
+            .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+            .slice(0, 350);
+        });
+      }
+    } catch (err) {
+      console.warn('audit_logs refetch skipped/offline, keeping session logs:', err);
+    }
+  };
+
+  const inferModuleAndSeverity = (action: string): { module: AuditLog['module']; severity: AuditLog['severity'] } => {
+    const lower = action.toLowerCase();
+    let module: AuditLog['module'] = 'system';
+    if (lower.includes('order') || lower.includes('refund') || lower.includes('invoice') || lower.includes('sms')) {
+      module = 'orders';
+    } else if (lower.includes('smartphone') || lower.includes('device') || lower.includes('catalog')) {
+      module = 'devices';
+    } else if (lower.includes('accessory')) {
+      module = 'accessories';
+    } else if (lower.includes('banner')) {
+      module = 'banners';
+    } else if (lower.includes('flash sale') || lower.includes('campaign')) {
+      module = 'flash_sales';
+    } else if (lower.includes('instagram')) {
+      module = 'instagram';
+    } else if (lower.includes('employee') || lower.includes('role') || lower.includes('appointed') || lower.includes('admin')) {
+      module = 'staff';
+    } else if (lower.includes('whatsapp') || lower.includes('communication') || lower.includes('store details')) {
+      module = 'communications';
+    }
+
+    let severity: AuditLog['severity'] = 'info';
+    if (lower.includes('delete') || lower.includes('removed') || lower.includes('refund') || lower.includes('disabled') || lower.includes('role') || lower.includes('appointed')) {
+      severity = 'critical';
+    } else if (lower.includes('stock') || lower.includes('price') || lower.includes('status') || lower.includes('reset')) {
+      severity = 'warning';
+    }
+
+    return { module, severity };
+  };
+
+  const addAuditLog = (
+    action: string,
+    adminName?: string,
+    details: Partial<Omit<AuditLog, 'id' | 'action'>> = {}
+  ) => {
+    const now = new Date();
+    const inferred = inferModuleAndSeverity(action);
+    const resolvedActorName =
+      adminName ||
+      currentUser?.name ||
+      (currentUser?.email ? currentUser.email.split('@')[0] : undefined) ||
+      'System';
+    const resolvedRole = details.actorRole || (currentUser?.role && currentUser.role !== 'customer' ? currentUser.role : currentUser?.role) || adminRole;
+
+    const log: AuditLog = {
+      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      adminName: resolvedActorName,
+      actorEmail: details.actorEmail || currentUser?.email || undefined,
+      actorRole: resolvedRole,
+      module: details.module || inferred.module,
+      entityType: details.entityType,
+      entityId: details.entityId,
+      entityLabel: details.entityLabel,
+      action,
+      summary: details.summary,
+      severity: details.severity || inferred.severity,
+      changes: details.changes || [],
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      date: details.date || now.toLocaleDateString('en-IN'),
+      time: details.time || now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      createdAt: details.createdAt || now.toISOString(),
+      ipAddress: details.ipAddress || 'edge-session',
+    };
+
+    setAuditLogs(prev => [log, ...prev].slice(0, 350));
+
+    // Persist asynchronously to D1 so Super Admin monitors changes from ALL roles & devices
+    api.post('/api/audit-logs', {
+      id: log.id,
+      action: log.action,
+      summary: log.summary,
+      admin_name: log.adminName,
+      actor_email: log.actorEmail,
+      actor_role: log.actorRole,
+      module: log.module,
+      entity_type: log.entityType,
+      entity_id: log.entityId,
+      entity_label: log.entityLabel,
+      severity: log.severity,
+      changes: log.changes,
+      user_agent: log.userAgent,
+      date_label: log.date,
+      time_label: log.time,
+      created_at: log.createdAt,
+    }).catch(err => {
+      console.warn('Failed to persist audit log to D1:', err);
+    });
+  };
+
+  const clearAuditLogs = () => {
+    setAuditLogs([]);
+    api.delete('/api/audit-logs').catch(err => {
+      console.warn('Failed to clear audit logs from D1:', err);
+    });
+  };
 
   const trackWhatsAppClick = (category: 'product' | 'cart' | 'order' | 'general', deviceId?: string) => {
     setWhatsAppAnalytics(prev => {
@@ -1765,7 +1897,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Refetches
       refetchProducts, refetchBanners, refetchAccessories, refetchFlashSales,
-      refetchOrders, refetchSettings, refetchInstagram, refetchAdmins
+      refetchOrders, refetchSettings, refetchInstagram, refetchAdmins, refetchAuditLogs
     }}>
       {children}
       {/* Toast Overlay Renderer */}

@@ -286,12 +286,44 @@ export interface Order {
   assignedStaff?: string;
 }
 
+export interface AuditFieldDiff {
+  field: string;
+  label: string;
+  before: string;
+  after: string;
+}
+
+export type AuditModule =
+  | 'orders'
+  | 'devices'
+  | 'accessories'
+  | 'banners'
+  | 'flash_sales'
+  | 'instagram'
+  | 'staff'
+  | 'communications'
+  | 'settings'
+  | 'system';
+
+export type AuditSeverity = 'info' | 'warning' | 'critical';
+
 export interface AuditLog {
   id: string;
   adminName: string;
+  actorEmail?: string;
+  actorRole?: PermissionRole | 'system' | 'customer';
+  module?: AuditModule;
+  entityType?: string;
+  entityId?: string;
+  entityLabel?: string;
   action: string;
+  summary?: string;
+  severity?: AuditSeverity;
+  changes?: AuditFieldDiff[];
+  userAgent?: string;
   date: string;
   time: string;
+  createdAt?: string;
   ipAddress: string;
 }
 
