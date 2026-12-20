@@ -2,7 +2,7 @@
 
 Production-grade e-commerce application powered by Cloudflare's edge platform.
 
-
+## Architecture 
 
 - **Frontend**: React 19 + TypeScript + Vite, served via **Cloudflare Pages**.
 - **Backend API**: Serverless edge endpoints in `functions/api/*` running on **Cloudflare Pages Functions**.
