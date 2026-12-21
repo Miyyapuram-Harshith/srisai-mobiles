@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { FlashSale, Device } from '../types';
-import { 
+import {
   Flame, Timer, ShoppingCart, Heart, GitCompare, MessageCircle, Database
 } from 'lucide-react';
 
@@ -11,9 +11,9 @@ interface FlashSaleCardProps {
 }
 
 const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
-  const { 
-    navigateTo, addToCart, showToast, wishlist, toggleWishlist, 
-    comparisonList, addToCompare, removeFromCompare, whatsAppSettings, trackWhatsAppClick 
+  const {
+    navigateTo, addToCart, showToast, wishlist, toggleWishlist,
+    comparisonList, addToCompare, removeFromCompare, whatsAppSettings, trackWhatsAppClick
   } = useApp();
 
   const [timeLeft, setTimeLeft] = useState('');
@@ -118,7 +118,7 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
     const countryCode = whatsAppSettings?.countryCode || '91';
     const number = whatsAppSettings?.salesNumber || '9876543210';
     const link = `${window.location.origin}/#product/${device.id}`;
-    
+
     const messageText = `Hello Sri Sai Mobiles,\nI want to claim the Flash Deal for:\n\nProduct: ${device.brand} ${device.modelName}\nStorage: ${device.variant}\nSpecial Deal Price: ₹${flashPrice.toLocaleString('en-IN')} (Save ${sale.discountPercentage}%)\nLink: ${link}\n\nIs this in stock for quick delivery or store pickup?`;
 
     const url = `https://api.whatsapp.com/send?phone=${countryCode}${number}&text=${encodeURIComponent(messageText)}`;
@@ -126,9 +126,9 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
   };
 
   return (
-    <div 
+    <div
       onClick={() => navigateTo(`product/${device.id}`)}
-      className="glass-card product-card-container" 
+      className="glass-card product-card-container"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -228,9 +228,10 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
 
       {/* Device Image */}
       <div className="product-card-img-wrapper" style={{ height: '170px', padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <img 
-          src={device.images[0] || 'logo.jpg'} 
-          alt={device.modelName} 
+        <img
+          src={device.images[0] || 'logo.jpg'}
+          alt={device.modelName}
+          onError={(event) => { if (!event.currentTarget.src.endsWith('/logo.jpg')) { event.currentTarget.src = '/logo.jpg'; event.currentTarget.alt = 'Product image unavailable'; } }}
           style={{
             maxHeight: '100%',
             maxWidth: '100%',
@@ -310,12 +311,12 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
             ⚡ Flash Deal
           </span>
 
-          <label 
+          <label
             onClick={(e) => e.stopPropagation()}
             className="product-card-compare"
           >
-            <input 
-              type="checkbox" 
+            <input
+              type="checkbox"
               checked={isCompared}
               onChange={handleCompareChange}
               style={{
@@ -429,10 +430,10 @@ export const FlashSaleSection: React.FC = () => {
           const device = devices.find(d => d.id === sale.deviceId);
           if (!device) return null;
           return (
-            <FlashSaleCard 
-              key={sale.id} 
-              sale={sale} 
-              device={device} 
+            <FlashSaleCard
+              key={sale.id}
+              sale={sale}
+              device={device}
             />
           );
         })}

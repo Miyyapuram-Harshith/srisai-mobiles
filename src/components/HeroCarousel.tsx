@@ -7,21 +7,21 @@ export const HeroCarousel: React.FC = () => {
   const activeBanners = banners.filter(b => {
     if (!b.active) return false;
     const now = new Date();
-    
+
     if (b.start_date) {
       const start = new Date(b.start_date);
       if (!isNaN(start.getTime()) && now < start) {
         return false;
       }
     }
-    
+
     if (b.end_date) {
       const end = new Date(b.end_date);
       if (!isNaN(end.getTime()) && now > end) {
         return false;
       }
     }
-    
+
     return true;
   }).sort((a, b) => a.priority - b.priority);
 
@@ -74,7 +74,7 @@ export const HeroCarousel: React.FC = () => {
 
   if (activeBanners.length === 0) {
     return (
-      <div 
+      <div
         style={{
           position: 'relative',
           width: '100%',
@@ -112,7 +112,7 @@ export const HeroCarousel: React.FC = () => {
   };
 
   return (
-    <div 
+    <div
       style={{
         position: 'relative',
         width: '100%',
@@ -128,7 +128,7 @@ export const HeroCarousel: React.FC = () => {
       onTouchEnd={handleTouchEnd}
     >
       {/* Slides wrapper */}
-      <div 
+      <div
         style={{
           display: 'flex',
           width: '100%',
@@ -147,7 +147,8 @@ export const HeroCarousel: React.FC = () => {
               height: '100%',
               position: 'relative',
               display: 'block',
-              textDecoration: 'none'
+              textDecoration: 'none',
+              background: 'linear-gradient(135deg, #0b1220, #1d3e66)',
             }}
           >
             {/* Dark background overlay */}
@@ -157,10 +158,12 @@ export const HeroCarousel: React.FC = () => {
               background: 'linear-gradient(to top, rgba(8, 10, 16, 0.95) 10%, rgba(8, 10, 16, 0.2) 60%)',
               zIndex: 1
             }} />
-            
-            <img 
-              src={banner.image_url} 
+
+            <img
+              src={banner.image_url}
               alt={banner.title}
+              onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
+              onLoad={(event) => { event.currentTarget.style.visibility = 'visible'; }}
               width="1200"
               height="420"
               loading={index === 0 ? "eager" : "lazy"}
@@ -173,9 +176,9 @@ export const HeroCarousel: React.FC = () => {
                 objectFit: 'cover'
               }}
             />
-            
+
             {/* Banner description overlay */}
-            <div 
+            <div
               style={{
                 position: 'absolute',
                 bottom: '40px',
@@ -197,7 +200,7 @@ export const HeroCarousel: React.FC = () => {
               }}>
                 {banner.title}
               </h2>
-              <div 
+              <div
                 className="banner-cta"
                 style={{
                   display: 'inline-flex',
@@ -249,7 +252,7 @@ export const HeroCarousel: React.FC = () => {
           >
             <ChevronLeft size={24} />
           </button>
-          
+
           <button
             onClick={handleNext}
             aria-label="Next slide"

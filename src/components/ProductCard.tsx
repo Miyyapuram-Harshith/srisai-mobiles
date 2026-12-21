@@ -1,21 +1,21 @@
 import React from 'react';
 import { Device } from '../types';
 import { useApp } from '../context/AppContext';
-import { 
-  Heart, GitCompare, ShoppingCart, Smartphone, Cpu, 
+import {
+  Heart, GitCompare, ShoppingCart, Smartphone, Cpu,
   Layers, Database, Battery, Camera, MessageCircle
 } from 'lucide-react';
 
 const Instagram: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
-  <svg 
-    viewBox="0 0 24 24" 
-    width={size} 
-    height={size} 
-    stroke="currentColor" 
-    strokeWidth="2" 
-    fill="none" 
-    strokeLinecap="round" 
-    strokeLinejoin="round" 
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    stroke="currentColor"
+    strokeWidth="2"
+    fill="none"
+    strokeLinecap="round"
+    strokeLinejoin="round"
     style={style}
   >
     <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
@@ -29,8 +29,8 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
-  const { 
-    wishlist, toggleWishlist, comparisonList, addToCompare, 
+  const {
+    wishlist, toggleWishlist, comparisonList, addToCompare,
     removeFromCompare, addToCart, navigateTo, whatsAppSettings, trackWhatsAppClick, showToast
   } = useApp();
 
@@ -66,7 +66,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
 
   const handleWhatsAppInquiry = (e: React.MouseEvent) => {
     e.stopPropagation();
-    
+
     // Log analytics click
     trackWhatsAppClick('product', device.id);
 
@@ -74,7 +74,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
     const countryCode = whatsAppSettings?.countryCode || '91';
     const number = whatsAppSettings?.salesNumber || '9876543210';
     const link = `${window.location.origin}/#product/${device.id}`;
-    
+
     const messageText = `Hello Sri Sai Mobiles,\nI am interested in:\n\nProduct: ${device.brand} ${device.modelName}\nStorage Variant: ${device.variant}\nPrice: ₹${device.offerPrice.toLocaleString('en-IN')}\nLink: ${link}\n\nCan you provide availability details?`;
 
     const url = `https://api.whatsapp.com/send?phone=${countryCode}${number}&text=${encodeURIComponent(messageText)}`;
@@ -117,8 +117,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
     return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
   };
 
-  const purchaseYear = device.originalPurchaseDate 
-    ? new Date(device.originalPurchaseDate).getFullYear() 
+  const purchaseYear = device.originalPurchaseDate
+    ? new Date(device.originalPurchaseDate).getFullYear()
     : null;
 
   // Extract and sanitize specs — ensures NO empty icons or orphaned "mAh" units render
@@ -161,8 +161,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
   ].filter(Boolean) as { icon: React.FC<{ size?: number }>; text: string }[];
 
   return (
-    <div 
-      className="glass-card product-card-container" 
+    <div
+      className="glass-card product-card-container"
       onClick={() => navigateTo(`product/${device.id}`)}
     >
       {/* Top Badges */}
@@ -182,7 +182,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
             {typeBadge.text}
           </span>
           {device.seenOnInstagram && (
-            <a 
+            <a
               href="https://www.instagram.com/sri_sai_mobiles3048/"
               target="_blank"
               rel="noopener noreferrer"
@@ -240,9 +240,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
 
       {/* Product Image */}
       <div className="product-card-img-wrapper">
-        <img 
-          src={device.images[0] || 'logo.jpg'} 
+        <img
+          src={device.images[0] || 'logo.jpg'}
           alt={`${device.brand} ${device.modelName}`}
+          onError={(event) => { if (!event.currentTarget.src.endsWith('/logo.jpg')) { event.currentTarget.src = '/logo.jpg'; event.currentTarget.alt = 'Product image unavailable'; } }}
           width="160"
           height="160"
           loading="lazy"
@@ -263,7 +264,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
             </span>
           )}
         </div>
-        
+
         <h3 className="product-card-title">
           {device.modelName}
         </h3>
@@ -316,8 +317,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
               {device.currentWarrantyStatus === 'under_brand' && device.warrantyExpiryDate
                 ? `Warranty till ${getWarrantyExpiryString(device.warrantyExpiryDate)}`
                 : device.currentWarrantyStatus === 'under_extended' && device.warrantyExpiryDate
-                ? `Extended till ${getWarrantyExpiryString(device.warrantyExpiryDate)}`
-                : 'Warranty Expired'
+                  ? `Extended till ${getWarrantyExpiryString(device.warrantyExpiryDate)}`
+                  : 'Warranty Expired'
               }
             </strong>
           </div>
@@ -434,12 +435,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
         )}
 
         {/* Compare Checkbox */}
-        <label 
+        <label
           onClick={(e) => e.stopPropagation()}
           className="product-card-compare"
         >
-          <input 
-            type="checkbox" 
+          <input
+            type="checkbox"
             checked={isCompared}
             onChange={handleCompareChange}
             style={{
