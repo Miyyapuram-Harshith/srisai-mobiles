@@ -94,8 +94,14 @@ export const logLoginAttempt = (
   status: 'success' | 'failed_otp' | 'rate_limited',
   deviceInfo: string
 ): LoginHistoryEntry => {
-  const historyStr = sessionStorage.getItem('srisai_login_history') || '[]';
-  const historyList = JSON.parse(historyStr);
+  let historyList: LoginHistoryEntry[] = [];
+  try {
+    const historyStr = sessionStorage.getItem('srisai_login_history');
+    const parsed = historyStr ? JSON.parse(historyStr) : [];
+    if (Array.isArray(parsed)) historyList = parsed;
+  } catch {
+    historyList = [];
+  }
 
   const entry: LoginHistoryEntry = {
     id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -107,6 +113,10 @@ export const logLoginAttempt = (
   };
 
   historyList.unshift(entry);
-  sessionStorage.setItem('srisai_login_history', JSON.stringify(historyList.slice(0, 100))); // keep last 100 entries
+  try {
+    sessionStorage.setItem('srisai_login_history', JSON.stringify(historyList.slice(0, 100)));
+  } catch {
+    // Ignore storage quota restrictions
+  }
   return entry;
 };

@@ -105,16 +105,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
 
     setLoading(true);
 
-    // Simulate short latency for UX animation
-    await new Promise(resolve => setTimeout(resolve, 800));
+    try {
+      // Simulate short latency for UX animation
+      await new Promise(resolve => setTimeout(resolve, 600));
 
-    const verifyRes = verifyOTP(cleanEmail, otp);
-    setLoading(false);
+      const verifyRes = verifyOTP(cleanEmail, otp);
 
-    if (verifyRes.success) {
-      // Resolve user role based on email in admin database / Supabase database
+      if (!verifyRes.success) {
+        setErrorMsg(verifyRes.message);
+        logLoginAttempt(cleanEmail, 'unknown', 'failed_otp', navigator.userAgent);
+        return;
+      }
+
+      // Resolve user role based on email in admin database
       const adminMatch = admins.find(a => a.email.toLowerCase() === cleanEmail);
-      
+
       let role: PermissionRole = 'customer';
       let name = 'Customer';
 
@@ -165,7 +170,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
         email: cleanEmail,
         role,
         name,
-        mobileNumber: '+91 ******' + Math.floor(1000 + Math.random() * 9000), // simulated registered mobile
+        mobileNumber: '+91 ******' + Math.floor(1000 + Math.random() * 9000),
         loginTime: new Date().toISOString(),
         deviceInfo: navigator.userAgent
       });
@@ -181,9 +186,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose }) => {
       } else {
         navigateTo('home');
       }
-    } else {
-      setErrorMsg(verifyRes.message);
-      logLoginAttempt(cleanEmail, 'unknown', 'failed_otp', navigator.userAgent);
+    } finally {
+      setLoading(false);
     }
   };
 

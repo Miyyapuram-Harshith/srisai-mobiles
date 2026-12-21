@@ -229,7 +229,7 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
       {/* Device Image */}
       <div className="product-card-img-wrapper" style={{ height: '170px', padding: '10px 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <img
-          src={device.images[0] || 'logo.jpg'}
+          src={device.images?.[0] || '/logo.jpg'}
           alt={device.modelName}
           onError={(event) => { if (!event.currentTarget.src.endsWith('/logo.jpg')) { event.currentTarget.src = '/logo.jpg'; event.currentTarget.alt = 'Product image unavailable'; } }}
           style={{

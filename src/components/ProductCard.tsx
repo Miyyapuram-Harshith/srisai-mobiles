@@ -241,7 +241,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
       {/* Product Image */}
       <div className="product-card-img-wrapper">
         <img
-          src={device.images[0] || 'logo.jpg'}
+          src={device.images?.[0] || '/logo.jpg'}
           alt={`${device.brand} ${device.modelName}`}
           onError={(event) => { if (!event.currentTarget.src.endsWith('/logo.jpg')) { event.currentTarget.src = '/logo.jpg'; event.currentTarget.alt = 'Product image unavailable'; } }}
           width="160"
