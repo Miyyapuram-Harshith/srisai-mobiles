@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { testCheckout } from '../lib/cashfree';
 import { useApp } from '../context/AppContext';
 import { checkPincodeServiceability, getEstimatedDateString } from '../utils/pincodeService';
 import { X, Plus, Minus, Trash, ShoppingBag, CreditCard, Tag, AlertCircle, MapPin, Store, ChevronLeft, Check, Sparkles } from 'lucide-react';
@@ -20,6 +21,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   } = useApp();
 
   const [coupon, setCoupon] = useState('');
+  const [paying, setPaying] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<Order | null>(null);
@@ -226,7 +228,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     setShowNewAddressForm(false);
   };
 
-  const handlePlaceOrder = () => {
+  const online = paymentMethod !== 'cod' && paymentMethod !== 'store_payment';
+  const handlePlaceOrder = async () => {
+    if (paying) return;
     if (!currentUser) {
       onOpenLogin();
       return;
@@ -239,6 +243,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
     if (deliveryType === 'store_pickup' && (!pickupDate || !pickupTime)) {
       alert('Please select a pickup date and time.');
+      return;
+    }
+
+    if (online) {
+      setPaying(true);
+      try {
+        const paid = await testCheckout({
+          cart: cart.map(({deviceId, quantity}) => ({deviceId, quantity})),
+          pin: selectedAddress?.pincode, pickup: deliveryType === 'store_pickup',
+          coupon: appliedCoupon, paise: Math.round(grandTotal * 100)
+        });
+        alert(paid ? 'Sandbox payment verified. No real order placed.' : 'Sandbox payment not confirmed.');
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Sandbox checkout unavailable.');
+      } finally {
+        setPaying(false);
+      }
       return;
     }
 
@@ -691,10 +712,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="checkout-payment-grid">
                       {[
                         { name: 'Cash On Delivery', key: 'cod' },
-                        { name: 'UPI Pay', key: 'upi' },
-                        { name: 'Credit/Debit Card', key: 'card' },
-                        { name: 'Net Banking', key: 'net_banking' },
-                        { name: 'Easy EMI Option', key: 'emi' }
+                        { name: 'Cashfree (test only)', key: 'upi' }
                       ].map(p => (
                         <label 
                           key={p.key} 
@@ -745,9 +763,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="checkout-payment-grid">
                       {[
                         { name: 'Pay at Store Counter', key: 'store_payment' },
-                        { name: 'UPI Pay Now', key: 'upi' },
-                        { name: 'Credit/Debit Card', key: 'card' },
-                        { name: 'Net Banking', key: 'net_banking' }
+                        { name: 'Cashfree (test only)', key: 'upi' }
                       ].map(p => (
                         <label 
                           key={p.key} 
@@ -877,6 +893,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               <button
                 onClick={handlePlaceOrder}
+                disabled={paying}
                 className="premium-btn btn-primary"
                 style={{
                   width: '100%', padding: '12px', borderRadius: '12px', fontSize: '14px',
@@ -885,7 +902,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 }}
               >
                 <Sparkles size={16} fill="white" />
-                <span>{cartWithDetails.some(item => !item.isAccessory && item.stockCount === 0) ? 'Place Pre-Order' : 'Confirm Order & Pay'}</span>
+                <span>{paying ? 'Checking payment…' : online ? 'Test Cashfree checkout' : 'Confirm Order'}</span>
               </button>
             )}
 

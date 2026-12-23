@@ -22,4 +22,4 @@ migrations_dir = "db/migrations"
 
 [vars]
 ENVIRONMENT = "production"
-RAZORPAY_MODE = "TEST"
+CASHFREE_MODE = "sandbox"
