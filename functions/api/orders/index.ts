@@ -119,7 +119,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const created: any[] = [];
 
     for (const item of items) {
-      const order = { ...item };
+      if (!['cod', 'store_payment'].includes(item.payment_method)) {
+        return errorResponse('Use Cashfree checkout for online payments', 'INVALID_METHOD', 400);
+      }
+      const order = { ...item, payment_status: 'pending', transaction_id: null };
       if (!order.id) {
         order.id = generateId();
       }
