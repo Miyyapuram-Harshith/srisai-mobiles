@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const bundle = await build({entryPoints:['functions/api/payments/[action].ts'],bundle:true,format:'esm',write:false});
 const {onRequestPost} = await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const db = new DatabaseSync(':memory:');
-for (const file of ['migrations/0001_initial_schema','seed/0001_initial_data','migrations/0090_cashfree_sandbox']) {
+for (const file of ['migrations/0001_initial_schema','seed/0001_initial_data','migrations/0090_cashfree_sandbox','migrations/0091_coupons']) {
   db.exec(readFileSync('db/'+file+'.sql','utf8'));
 }
 const env = {CASHFREE_MODE:'sandbox',CASHFREE_APP_ID:'test',CASHFREE_SECRET_KEY:'test',
@@ -51,3 +51,15 @@ globalThis.fetch=async(_,options)=>{
   return Response.json({order_id:saleId,payment_session_id:'sale-session'});
 };
 assert.equal((await call('create',{...input,id:saleId,paise:salePrice})).status,200);
+
+db.exec("INSERT INTO coupons(code,kind,value,minimum,cap,max_uses,expires_at,updated_by) VALUES('FLAT','fixed',50,100,0,1,unixepoch()+3600,'test')");
+const withCoupon = {...input,id:crypto.randomUUID(),coupon:'FLAT',paise:salePrice-5000};
+assert.equal((await call('create',{...withCoupon,coupon:'INVALID'})).status,409);
+assert.equal((await call('create',{...withCoupon,paise:100})).status,409);
+globalThis.fetch=async(_,options)=>{
+  assert.equal(JSON.parse(options.body).order_amount,withCoupon.paise/100);
+  return Response.json({order_id:withCoupon.id,payment_session_id:'coupon-session'});
+};
+assert.equal((await call('create',withCoupon)).status,200);
+assert.equal(db.prepare('SELECT count(*) AS n FROM coupon_redemptions').get().n,0);
+console.log('Sandbox coupon checks passed');

@@ -14,8 +14,10 @@ export async function guard(request:Request, env:GuardEnv) {
   if (path === '/api/payments/webhook') return;
   const checkout = request.method === 'POST' && ['/api/orders','/api/payments/create'].includes(path);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-  const limit = checkout ? env.CHECKOUT_LIMIT : env.STORE_LIMIT;
-  if (limit && !(await limit.limit({key:ip})).success) {
+  const quote = path === '/api/coupons/quote';
+  const limit = checkout || quote ? env.CHECKOUT_LIMIT : env.STORE_LIMIT;
+  if (quote && !limit) return errorResponse('Coupon checks unavailable.', 'UNAVAILABLE', 503);
+  if (limit && !(await limit.limit({key:quote ? 'coupon:' + ip : ip})).success) {
     return errorResponse('Too many requests. Try again in a minute.', 'RATE_LIMIT', 429);
   }
   if (!checkout || (!env.TURNSTILE_SITE_KEY && !env.TURNSTILE_SECRET)) return;

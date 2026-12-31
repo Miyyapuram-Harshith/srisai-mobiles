@@ -1,9 +1,11 @@
+import { api, ApiClientError, timeoutSignal } from '../lib/api-client';
+import type { CouponQuote } from '../coupons';
 import React, { useState } from 'react';
 import { CheckoutCheck } from './CheckoutCheck';
 import { testCheckout } from '../lib/cashfree';
 import { useApp } from '../context/AppContext';
-import { checkPincodeServiceability, getEstimatedDateString } from '../utils/pincodeService';
-import { X, Plus, Minus, Trash, ShoppingBag, CreditCard, Tag, AlertCircle, MapPin, Store, ChevronLeft, Check, Sparkles } from 'lucide-react';
+import { checkPincodeServiceability } from '../utils/pincodeService';
+import { X, Plus, Minus, Trash, ShoppingBag, CreditCard, Tag, MapPin, Store, ChevronLeft, Sparkles } from 'lucide-react';
 import { Address, Order } from '../types';
 
 interface CartDrawerProps {
@@ -14,7 +16,7 @@ interface CartDrawerProps {
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ 
-  isOpen, onClose, onOpenLogin, onOpenAddress 
+  isOpen, onClose, onOpenLogin
 }) => {
   const { 
     cart, devices, accessories, flashSales, updateCartQty, removeFromCart, selectedAddress, setSelectedAddress,
@@ -26,7 +28,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [sandboxEnabled, setSandboxEnabled] = useState(false);
   const [challenge, resetChallenge] = useState(0);
   const [paying, setPaying] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
+  const [quote, setQuote] = useState<(CouponQuote & {cartKey: string}) | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState<Order | null>(null);
 
@@ -118,26 +121,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   // Calculations
   const subtotal = cartWithDetails.reduce((acc, item) => acc + (item.price * item.quantity), 0);
   
-  // Coupon Discounts
-  let discount = 0;
-  if (appliedCoupon === 'SAI10') {
-    discount = Math.round(subtotal * 0.1);
-  } else if (appliedCoupon === 'NEW5') {
-    discount = Math.round(subtotal * 0.05);
-  }
+  const cartLines = cart.map(({deviceId, quantity}) => ({deviceId, quantity}));
+  const cartKey = JSON.stringify(cartLines);
+  const staleQuote = quote && (quote.cartKey !== cartKey || quote.subtotal !== subtotal);
+  const shippingApplies = deliveryType === 'home_delivery' && (!selectedAddress ||
+    checkPincodeServiceability(selectedAddress.pincode, subtotal).deliveryCharge > 0);
+  const applied = staleQuote || (quote?.freeShipping && !shippingApplies) ? null : quote;
+  const discount = applied?.discount ?? 0;
 
   // Delivery estimation from pincode
   let deliveryFee = 0;
-  let serviceMessage = '';
-  let serviceDays = 0;
 
   if (selectedAddress && deliveryType === 'home_delivery') {
     const serviceRes = checkPincodeServiceability(selectedAddress.pincode, subtotal - discount);
     if (serviceRes.serviceable) {
       deliveryFee = serviceRes.deliveryCharge;
-      serviceMessage = serviceRes.message;
-      serviceDays = serviceRes.estimatedDays;
-      if (appliedCoupon === 'FREESHIP') {
+      if (applied?.freeShipping) {
         deliveryFee = 0;
       }
     }
@@ -146,21 +145,41 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const gstAmount = Math.round((subtotal - discount) * 18 / 118); // inclusive breakdown
   const grandTotal = subtotal - discount + deliveryFee;
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    const c = coupon.trim().toUpperCase();
-    if (c === 'SAI10' || c === 'NEW5' || c === 'FREESHIP') {
-      setAppliedCoupon(c);
-      setCouponError(null);
-    } else {
-      setCouponError('Invalid Coupon Code');
-      setAppliedCoupon(null);
+    if (checkingCoupon || !coupon.trim()) return;
+    setCheckingCoupon(true);
+    setCouponError(null);
+    try {
+      const result = await api.post<CouponQuote>('/api/coupons/quote', {
+        code: coupon.trim(), cart: cartLines
+      }, { signal: timeoutSignal(12000) });
+      if (result.subtotal !== subtotal) throw new Error('Cart prices changed. Refresh your cart.');
+      setQuote({ ...result, cartKey });
+    } catch (err) {
+      setQuote(null);
+      setCouponError(err instanceof ApiClientError && err.status >= 500
+        ? 'Coupon checks are temporarily unavailable. Try again later.'
+        : err instanceof Error ? err.message : 'Unable to verify this code.');
+    } finally {
+      setCheckingCoupon(false);
     }
   };
 
   const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
+    setQuote(null);
     setCoupon('');
+    setCouponError(null);
+  };
+
+  const checkoutError = (error: unknown) => {
+    if (error instanceof ApiClientError && error.code === 'COUPON_UNAVAILABLE') {
+      setIsCheckingOut(false);
+      setQuote(null);
+      setCouponError(error.message);
+    } else {
+      alert(error instanceof Error ? error.message : 'Check My Orders before retrying.');
+    }
   };
 
   const handlePincodeChangeInCheckout = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -235,7 +254,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const online = paymentMethod !== 'cod' && paymentMethod !== 'store_payment';
   const handlePlaceOrder = async () => {
-    if (paying || verification === null || (online && !sandboxEnabled)) return;
+    if (staleQuote || checkingCoupon || paying || verification === null || (online && !sandboxEnabled)) return;
     if (!currentUser) {
       onOpenLogin();
       return;
@@ -257,11 +276,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         const paid = await testCheckout({
           cart: cart.map(({deviceId, quantity}) => ({deviceId, quantity})),
           pin: selectedAddress?.pincode, pickup: deliveryType === 'store_pickup',
-          coupon: appliedCoupon, paise: Math.round(grandTotal * 100)
+          coupon: applied?.code ?? null, paise: Math.round(grandTotal * 100)
         }, verification);
         showToast(paid ? 'Sandbox payment verified. No real order placed.' : 'Sandbox payment not confirmed.', paid ? 'success' : 'info');
       } catch (error) {
-        alert(error instanceof Error ? error.message : 'Sandbox checkout unavailable.');
+        checkoutError(error);
       } finally {
         setVerification(null);
         resetChallenge(n => n + 1);
@@ -289,7 +308,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     try {
       const order = await createOrder(
         deliveryType === 'home_delivery' ? selectedAddress! : dummyAddr,
-        appliedCoupon || '',
+        applied,
         deliveryType,
         paymentMethod,
         isPreorder,
@@ -305,7 +324,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         alert('Failed to process order. Please verify pincode serviceability.');
       }
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Order could not be confirmed. Check My Orders before retrying.');
+      checkoutError(error);
     } finally {
       setVerification(null);
       resetChallenge(n => n + 1);
@@ -819,7 +838,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {/* Promo Codes (only in step 1 overview) */}
             {!isCheckingOut && (
               <div style={{ marginBottom: '16px' }}>
-                {appliedCoupon ? (
+                {quote && !staleQuote ? (
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -834,7 +853,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <Tag size={12} />
-                      <span>Coupon "{appliedCoupon}" Applied</span>
+                      <span style={{ overflowWrap: 'anywhere' }}>{quote.code} · {quote.freeShipping ? 'Free shipping on paid delivery' : 'Applied'}</span>
                     </div>
                     <button 
                       onClick={handleRemoveCoupon} 
@@ -847,29 +866,37 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '8px' }}>
                     <input
                       type="text"
-                      placeholder="Coupon (e.g. SAI10, FREESHIP)"
+                      placeholder="Enter coupon code"
+                      aria-label="Coupon code" maxLength={32} required disabled={checkingCoupon}
+                      autoCapitalize="characters" autoComplete="off" spellCheck={false}
                       value={coupon}
-                      onChange={(e) => setCoupon(e.target.value)}
+                      onChange={(e) => { setCoupon(e.target.value); setCouponError(null); setQuote(null); }}
                       className="input-field"
-                      style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px' }}
+                      style={{ padding: '8px 12px', fontSize: '16px', borderRadius: '8px', minWidth: 0 }}
                     />
                     <button 
-                      type="submit" 
+                      type="submit" disabled={checkingCoupon || !coupon.trim()}
                       className="premium-btn btn-secondary"
                       style={{ padding: '6px 14px', borderRadius: '8px', fontSize: '12px' }}
                     >
-                      Apply
+                      {checkingCoupon ? 'Checking…' : 'Apply'}
                     </button>
                   </form>
                 )}
                 {couponError && (
-                  <div style={{ fontSize: '11px', color: 'var(--error)', marginTop: '4px', fontWeight: 600 }}>
+                  <div role="alert" style={{ fontSize: '13px', color: 'var(--error)', marginTop: '6px' }}>
                     {couponError}
                   </div>
                 )}
               </div>
             )}
 
+            {staleQuote && <p role="alert" style={{fontSize: 13, marginBottom: 8}}>
+              Cart changed. Reapply your code or <button type="button" className="premium-btn btn-secondary"
+                onClick={() => {setIsCheckingOut(false); handleRemoveCoupon();}}>Remove coupon</button>
+            </p>}
+            {!staleQuote && quote?.freeShipping && !shippingApplies &&
+              <p role="status" style={{fontSize: 13, marginBottom: 8}}>No delivery fee. Your coupon won’t be used.</p>}
             {/* Detailed Bill */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -900,7 +927,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             {/* Checkout Action Button */}
             {!isCheckingOut ? (
               <button
-                onClick={handleStartCheckout}
+                onClick={handleStartCheckout} disabled={checkingCoupon || !!staleQuote}
                 className="premium-btn btn-primary"
                 style={{
                   width: '100%', padding: '12px', borderRadius: '12px', fontSize: '14px',
@@ -913,7 +940,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               <button
                 onClick={handlePlaceOrder}
-                disabled={paying || verification === null || (online && !sandboxEnabled)}
+                disabled={!!staleQuote || checkingCoupon || paying || verification === null || (online && !sandboxEnabled)}
                 className="premium-btn btn-primary"
                 style={{
                   width: '100%', padding: '12px', borderRadius: '12px', fontSize: '14px',

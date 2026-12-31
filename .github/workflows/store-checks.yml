@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node tests/store.mjs
+      - run: node tests/coupons.mjs
       - run: node tests/guard.mjs
       - run: node tests/cashfree.mjs
       - run: python3 tests/recovery.py

@@ -1,3 +1,4 @@
+import type { CouponQuote } from '../coupons';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   Device, Banner, FlashSale, AdminUser, UserSession, 
@@ -68,7 +69,7 @@ interface AppContextType {
   addRecentlyViewed: (deviceId: string) => void;
   createOrder: (
     address: Address, 
-    couponCode: string,
+    coupon: CouponQuote | null,
     deliveryType: 'home_delivery' | 'store_pickup',
     paymentMethod: Order['paymentMethod'],
     isPreorder?: boolean,
@@ -855,7 +856,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Order Placement
   const createOrder = async (
     address: Address, 
-    couponCode: string,
+    coupon: CouponQuote | null,
     deliveryType: 'home_delivery' | 'store_pickup',
     paymentMethod: Order['paymentMethod'],
     isPreorder = false,
@@ -904,13 +905,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     const subtotal = orderItems.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-    const normCoupon = couponCode.trim().toUpperCase();
-    let discount = 0;
-    if (normCoupon === 'SAI10') {
-      discount = Math.round(subtotal * 0.1);
-    } else if (normCoupon === 'NEW5') {
-      discount = Math.round(subtotal * 0.05);
-    }
+    if (coupon && coupon.subtotal !== subtotal) throw new Error('Cart changed. Please reapply your coupon.');
+    const normCoupon = coupon?.code ?? '';
+    const discount = coupon?.discount ?? 0;
 
     // Pincode pricing details
     let deliveryFee = 0;
@@ -919,7 +916,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const serviceDetails = checkPincodeServiceability(address.pincode, subtotal - discount);
       if (!serviceDetails.serviceable) return null;
       deliveryFee = serviceDetails.deliveryCharge;
-      if (normCoupon === 'FREESHIP') {
+      if (coupon?.freeShipping) {
         deliveryFee = 0;
       }
       expectedDelivery = getEstimatedDateString(serviceDetails.estimatedDays);

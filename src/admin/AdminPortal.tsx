@@ -4,6 +4,7 @@ import { AdminDashboard } from './AdminDashboard';
 import { DeviceManager } from './DeviceManager';
 import { BannerManager } from './BannerManager';
 import { FlashSaleManager } from './FlashSaleManager';
+import { CouponManager } from './CouponManager';
 import { AdminManager } from './AdminManager';
 import { NotificationCenter } from './NotificationCenter';
 import { OrderManager } from './OrderManager';
@@ -15,7 +16,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { 
   LayoutDashboard, Smartphone, Image as ImageIcon, Flame, 
   Users, Bell, Home, Menu, X, ShieldCheck, Package, ChevronDown, ChevronRight,
-  MessageCircle, Camera, Tag, FileText, LogIn, Lock
+  MessageCircle, Camera, Tag, TicketPercent, FileText, LogIn, Lock
 } from 'lucide-react';
 
 interface AdminPortalProps {
@@ -29,6 +30,7 @@ const ADMIN_TAB_TITLES: Record<string, string> = {
   accessories: 'Accessories Catalog',
   banners: 'Hero Banners Studio',
   sales: 'Flash Sales Studio',
+  coupons: 'Coupons',
   admins: 'Staff & Role Controls',
   audit_logs: 'Employee Activity Tracking',
   notifications: 'System Alerts',
@@ -38,7 +40,7 @@ const ADMIN_TAB_TITLES: Record<string, string> = {
 
 export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
   const { currentUser, navigateTo, notifications, orders, adminRole, setAdminRole, hasAnyUnsavedChanges, showToast } = useApp();
-  const [activeSubRoute, setActiveSubRoute] = useState<'dashboard' | 'devices' | 'banners' | 'sales' | 'admins' | 'notifications' | 'orders' | 'communications' | 'instagram' | 'accessories' | 'audit_logs'>('dashboard');
+  const [activeSubRoute, setActiveSubRoute] = useState<'dashboard' | 'devices' | 'banners' | 'sales' | 'coupons' | 'admins' | 'notifications' | 'orders' | 'communications' | 'instagram' | 'accessories' | 'audit_logs'>('dashboard');
   const [ordersFilter, setOrdersFilter] = useState<string>('all');
   const [ordersMenuExpanded, setOrdersMenuExpanded] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -78,6 +80,9 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
       if (!canAccessCatalog) {
         setActiveSubRoute('orders');
       }
+    }
+    if (activeSubRoute === 'coupons' && (adminRole !== 'super_admin' || currentUser.role !== 'super_admin')) {
+      setActiveSubRoute('orders');
     }
     if (activeSubRoute === 'admins' || activeSubRoute === 'audit_logs') {
       if (adminRole !== 'super_admin') {
@@ -439,6 +444,31 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
             </button>
           )}
 
+          {/* Coupons */}
+          {adminRole === 'super_admin' && currentUser.role === 'super_admin' && (
+            <button
+              onClick={() => handleSubRouteSwitch('coupons')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                width: '100%',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                border: 'none',
+                background: activeSubRoute === 'coupons' ? 'var(--gradient-blue)' : 'none',
+                color: activeSubRoute === 'coupons' ? 'white' : 'var(--text-main)',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '13px',
+                textAlign: 'left'
+              }}
+            >
+              <TicketPercent size={18} />
+              <span>Coupons</span>
+            </button>
+          )}
+
           {/* Manage Admins */}
           {adminRole === 'super_admin' && (
             <button
@@ -670,6 +700,7 @@ export const AdminPortal: React.FC<AdminPortalProps> = ({ onOpenLogin }) => {
             {activeSubRoute === 'banners' && <BannerManager />}
             {activeSubRoute === 'sales' && <FlashSaleManager />}
             {activeSubRoute === 'instagram' && <InstagramManager />}
+            {activeSubRoute === 'coupons' && currentUser.role === 'super_admin' && adminRole === 'super_admin' && <CouponManager />}
             {activeSubRoute === 'admins' && <AdminManager />}
             {activeSubRoute === 'notifications' && <NotificationCenter />}
             {activeSubRoute === 'orders' && <OrderManager defaultFilter={ordersFilter} />}

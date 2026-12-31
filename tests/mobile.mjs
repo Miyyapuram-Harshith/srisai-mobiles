@@ -27,6 +27,9 @@ async function check(browser, width, height) {
     const url = new URL(route.request().url());
     if (url.hostname !== 'store.test') return route.abort();
     if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/coupons/quote') {
+        return route.fulfill({json:{success:true,data:{code:'PREVIEW10',subtotal:999,discount:100,freeShipping:false}}});
+      }
       if (url.pathname === '/api/banners') {
         if (failBanners) return route.fulfill({ status: 503, json: { success: false } });
         const data = [{ id: 'banner', title: 'Store arrivals', image_url: '/logo.jpg', active: true, priority: 1 }];
@@ -83,6 +86,10 @@ async function check(browser, width, height) {
   await page.locator('.cart-updated:visible').first().waitFor();
   await page.locator('[aria-label="Shopping cart"]:visible').first().click();
   await page.locator('.cart-drawer-body').waitFor();
+  await page.getByLabel('Coupon code').fill('PREVIEW10');
+  await page.getByRole('button',{name:'Apply',exact:true}).click();
+  await page.getByText('Coupon Discount').waitFor();
+  await page.getByRole('button',{name:'Remove',exact:true}).click();
   await page.locator('[aria-label="Close cart"]').click();
   const card = page.locator('.catalog-results-col .product-card-container').first();
   assert.doesNotMatch(await card.innerText(), /\bRAM\b|\bROM\b|A16|Battery Health|Warranty|Charger Included|Variant:/i);

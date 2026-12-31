@@ -1,3 +1,4 @@
+import { hasCoupon, quoteCoupon, unavailable } from '../../_shared/coupons';
 /**
  * /api/orders
  * 
@@ -115,10 +116,13 @@ export const onRequestPost: PagesFunction<Env> = async ({request, env}) => {
       if (!reserve) updates.push(env.DB.prepare(`UPDATE ${table} SET stock=stock-?, sales=COALESCE(sales,0)+?,
         status=CASE WHEN stock=? THEN 'out_of_stock' ELSE status END WHERE id=?`).bind(qty, qty, qty, id));
     }
-    const discount = Math.round(subtotal * (body.coupon === 'SAI10' ? .1 : body.coupon === 'NEW5' ? .05 : 0));
+    const quote = hasCoupon(body.coupon) ? await quoteCoupon(env.DB, body.coupon, subtotal) : null;
+    if (hasCoupon(body.coupon) && (!quote || preorder)) return unavailable();
+    const discount = quote?.discount ?? 0;
     const delivery = checkPincodeServiceability(String(body.address.pincode), subtotal-discount);
     if (body.delivery_type === 'home_delivery' && !delivery.serviceable) return invalid();
-    const fee = body.delivery_type === 'store_pickup' || body.coupon === 'FREESHIP' ? 0 : delivery.deliveryCharge;
+    if (quote?.freeShipping && (body.delivery_type === 'store_pickup' || !delivery.deliveryCharge)) return unavailable();
+    const fee = body.delivery_type === 'store_pickup' || quote?.freeShipping ? 0 : delivery.deliveryCharge;
     const total = subtotal - discount + fee;
     if (body.total !== total || !Number.isFinite(total)) return changed();
     const order = {
@@ -131,9 +135,14 @@ export const onRequestPost: PagesFunction<Env> = async ({request, env}) => {
       created_at: new Date().toISOString(), timeline: body.timeline
     };
     const insert = buildInsertQuery('orders', order);
+    if (quote) {
+      updates.push(env.DB.prepare('INSERT INTO coupon_redemptions(order_id,code,savings) VALUES(?,?,?)')
+        .bind(order.id, quote.code, quote.freeShipping ? delivery.deliveryCharge : discount));
+    }
     await env.DB.batch([...guards, env.DB.prepare(insert.sql).bind(...insert.values), ...updates]);
     return successResponse(order, 201);
   } catch (err) {
+    if (/coupon unavailable|UNIQUE constraint failed: coupon_redemptions/i.test(String(err))) return unavailable();
     if (/malformed JSON/i.test(String(err))) return changed();
     if (/UNIQUE constraint failed: orders.id/i.test(String(err))) return errorResponse('Order already received. Check My Orders.', 'DUPLICATE', 409);
     return errorResponse('Could not confirm order.', 'DB_ERROR', 500);
