@@ -15,11 +15,11 @@ import { FloatingCompareBar } from './components/FloatingCompareBar';
 const ProductDetailPage = React.lazy(() => import('./components/ProductDetailPage').then(m => ({ default: m.ProductDetailPage })));
 const ComparePage = React.lazy(() => import('./components/ComparePage').then(m => ({ default: m.ComparePage })));
 const CustomerOrdersPage = React.lazy(() => import('./components/CustomerOrdersPage').then(m => ({ default: m.CustomerOrdersPage })));
-const ContactPage = React.lazy(() => import('./components/ContactPage').then(m => ({ default: m.ContactPage })));
+import { ContactPage } from './components/ContactPage';
 const AdminPortal = React.lazy(() => import('./admin/AdminPortal').then(m => ({ default: m.AdminPortal })));
 const AccessoryDetailModal = React.lazy(() => import('./components/AccessoryDetailModal').then(m => ({ default: m.AccessoryDetailModal })));
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { SlidersHorizontal, Trash2, Heart, Smartphone, MessageCircle, Compass, Phone, MapPin, Tag, ArrowUpDown, X } from 'lucide-react';
+import { SlidersHorizontal, Trash2, Heart, Smartphone, MessageCircle, Tag, ArrowUpDown, X } from 'lucide-react';
 
 const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: string }> = ({ size = 20, style, fill = 'none' }) => (
   <svg
@@ -619,6 +619,7 @@ export const App: React.FC = () => {
       ],
       "sameAs": [
         "https://www.instagram.com/sri_sai_mobiles3048/",
+        "https://www.instagram.com/srisaimobiles2.0/",
         "https://www.whatsapp.com/channel/0029VbDEZqR1noz4vtAjLc1B"
       ]
     };
@@ -1162,54 +1163,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* Visit Our Store Section */}
-          <div className="home-showroom-grid">
-            <div className="glass-card home-showroom-card">
-              <h3 style={{ fontSize: '18px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-                <MapPin size={18} style={{ color: 'var(--primary)' }} />
-                <span>Visit Our Showroom</span>
-              </h3>
-              <p style={{ fontSize: '13px', color: 'var(--text-main)', lineHeight: 1.4, margin: 0 }}>
-                <strong>{storeSettings.storeName}</strong><br />
-                {storeSettings.storeAddress}
-              </p>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                🕒 Mon-Sat: 10:00 AM - 09:00 PM | Sunday: Closed
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
-                <a
-                  href="https://www.google.com/maps/place/SRI+SAI+MOBILES/@18.7930915,78.9185849,17z/data=!3m1!4b1!4m6!3m5!1s0x3bcd138e3c1d0c5f:0x306a24477dfe4ccb!8m2!3d18.7930915!4d78.9185849!16s%2Fg%2F11bwyytv11"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="premium-btn btn-primary"
-                  style={{ flex: '1 1 120px', fontSize: '12px', padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <Compass size={14} />
-                  <span>Get Directions</span>
-                </a>
-                <a
-                  href={`tel:${storeSettings.storePhone}`}
-                  className="premium-btn btn-secondary"
-                  style={{ flex: '1 1 120px', fontSize: '12px', padding: '10px', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <Phone size={14} />
-                  <span>Call Now</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Embedded Google Map iframe in showroom widget */}
-            <div className="glass-card home-map-card">
-              <iframe
-                title="Sri Sai Mobiles Jagtial Location"
-                src="https://maps.google.com/maps?q=18.7930915,78.9185849&z=17&output=embed"
-                width="100%"
-                height="100%"
-                style={{ border: 0, borderRadius: '14px' }}
-                allowFullScreen={true}
-                loading="lazy"
-              ></iframe>
-            </div>
-          </div>
+          <ContactPage compact />
 
           {/* Instagram Feed (Middle Position) */}
           <InstagramFeed position="middle" />
