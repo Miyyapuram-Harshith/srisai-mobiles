@@ -36,7 +36,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Security: Validate allowed MIME types (Images & Videos only)
     const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
-    if (fileObj.type && !ALLOWED_TYPES.includes(fileObj.type.toLowerCase())) {
+    if (!fileObj.size || !ALLOWED_TYPES.includes(fileObj.type.toLowerCase())) {
       return errorResponse('Invalid file type. Only JPEG, PNG, WebP, GIF, and MP4 media are permitted.', 'FORBIDDEN_FILE_TYPE', 400);
     }
 
@@ -47,8 +47,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return errorResponse('Unsafe file extension.', 'FORBIDDEN_EXTENSION', 400);
     }
 
+    const bytes = new Uint8Array(await fileObj.slice(0, 12).arrayBuffer());
+    const signature = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    const formats: Record<string, [string, RegExp]> = {
+      jpg: ['image/jpeg', /^ffd8ff/], jpeg: ['image/jpeg', /^ffd8ff/],
+      png: ['image/png', /^89504e470d0a1a0a/], gif: ['image/gif', /^47494638(37|39)61/],
+      webp: ['image/webp', /^52494646.{8}57454250/],
+      mp4: ['video/mp4', /^.{8}66747970/], webm: ['video/webm', /^1a45dfa3/]
+    };
+    const [mime, pattern] = formats[cleanExt];
+    if (mime !== fileObj.type || !pattern.test(signature)) {
+      return errorResponse('File content does not match its format.', 'INVALID_MEDIA', 400);
+    }
+
     const sanitizedBase = fileObj.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 50);
-    const key = `uploads/${Date.now()}-${sanitizedBase}.${cleanExt}`;
+    const key = `uploads/${crypto.randomUUID()}-${sanitizedBase}.${cleanExt}`;
 
     await context.env.STORAGE.put(key, await fileObj.arrayBuffer(), {
       httpMetadata: {

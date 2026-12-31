@@ -5,7 +5,7 @@ import {
   OrderStatus, PermissionRole, AuditLog, WhatsAppSettings, WhatsAppAnalytics,
   InstagramPost, Accessory, InstagramSettings
 } from '../types';
-import { INITIAL_DEVICES, INITIAL_BANNERS, INITIAL_FLASH_SALES, INITIAL_ADMINS, INITIAL_ORDERS, INITIAL_ACCESSORIES, INITIAL_INSTAGRAM_POSTS } from '../utils/seedData';
+import { INITIAL_ADMINS } from '../utils/seedData';
 import { checkPincodeServiceability, getEstimatedDateString } from '../utils/pincodeService';
 import { api } from '../lib/api-client';
 import { 
@@ -73,7 +73,7 @@ interface AppContextType {
     isPreorder?: boolean,
     pickupDate?: string,
     pickupTime?: string
-  ) => Order | null;
+  ) => Promise<Order | null>;
   
   // ERP operations
   updateOrderStatus: (orderId: string, status: OrderStatus, updatedBy?: string) => void;
@@ -168,13 +168,6 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-async function fetchWithTimeout(promise: Promise<any>, timeoutMs = 4000): Promise<any> {
-  return Promise.race([
-    promise,
-    new Promise<any>((_, reject) => setTimeout(() => reject(new Error('Connection timed out after 4 seconds')), timeoutMs))
-  ]);
-}
-
 function safeReadSessionJson<T>(key: string, fallback: T, isArrayExpected = false): T {
   try {
     const raw = sessionStorage.getItem(key);
@@ -225,16 +218,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeReadSessionJson<UserSession | null>('srisai_session', null)
   );
 
-  const [devices, setDevices] = useState<Device[]>(() => {
-    const parsed = safeReadSessionJson<Device[]>('srisai_devices', [], true);
-    return parsed.length > 0 ? parsed : INITIAL_DEVICES;
-  });
+  const [devices, setDevices] = useState<Device[]>([]);
 
-  const [banners, setBanners] = useState<Banner[]>(() => {
-    const parsed = safeReadSessionJson<Banner[]>('srisai_banners', [], true);
-    return parsed.length > 0 ? parsed : INITIAL_BANNERS;
-  });
-  const [flashSales, setFlashSales] = useState<FlashSale[]>(INITIAL_FLASH_SALES);
+  const [banners, setBanners] = useState<Banner[]>([]);
+  const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
   const [admins, setAdmins] = useState<AdminUser[]>(INITIAL_ADMINS);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<Address | null>(null);
@@ -245,27 +232,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [comparisonList, setComparisonList] = useState<string[]>(() =>
     safeReadSessionJson<string[]>('srisai_compare', [], true)
   );
-  const [orders, setOrders] = useState<Order[]>(() => {
-    const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
-    return parsed.length > 0 ? parsed : INITIAL_ORDERS;
-  });
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    const parsed = safeReadSessionJson<AuditLog[]>('srisai_audit_logs', [], true);
-    if (parsed.length > 0) return parsed;
-    return [
-      {
-        id: 'audit-1',
-        adminName: 'SriSai Super Admin',
-        actorRole: 'super_admin',
-        module: 'system',
-        severity: 'info',
-        action: 'System Initialized & Configured Seed Catalog',
-        date: new Date().toLocaleDateString('en-IN'),
-        time: '10:00 AM',
-        ipAddress: 'edge-session'
-      }
-    ];
-  });
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
 
   const [adminRole, setAdminRole] = useState<PermissionRole>(() => {
     const parsed = safeReadSessionJson<UserSession | null>('srisai_session', null);
@@ -332,11 +300,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     safeReadSessionJson<string[]>('srisai_recently_viewed', [], true)
   );
 
-  const [instagramPosts, setInstagramPosts] = useState<InstagramPost[]>(() => {
-    const parsed = safeReadSessionJson<InstagramPost[]>('srisai_instagram_posts', [], true);
-    return parsed.length > 0 ? parsed : INITIAL_INSTAGRAM_POSTS;
-  });
-  const [accessories, setAccessories] = useState<Accessory[]>(INITIAL_ACCESSORIES);
+  const [instagramPosts, setInstagramPosts] = useState<InstagramPost[]>([]);
+  const [accessories, setAccessories] = useState<Accessory[]>([]);
 
   const [instagramSettings, setInstagramSettings] = useState<InstagramSettings>(() =>
     safeReadSessionJson<InstagramSettings>('srisai_instagram_settings', {
@@ -390,52 +355,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const hasAnyUnsavedChanges = Object.values(unsavedModules).some(Boolean);
 
   // Individual Table Fetchers / Refetchers
+  const fetchList = async (path: string) => {
+    const rows = await api.get<any[]>(path, { signal: AbortSignal.timeout(12000) });
+    if (!Array.isArray(rows)) throw new Error('Invalid response from store.');
+    return rows;
+  };
+
   const refetchProducts = async () => {
-    try {
-      const products = await api.get<unknown[]>('/api/products');
-      if (products && products.length > 0) {
-        const mapped = products.map(mapDbProductToDevice);
-        setDevices(mapped);
-        sessionStorage.setItem('srisai_devices', JSON.stringify(mapped));
-      }
-    } catch (e) {
-      console.warn('Products sync notice:', e);
-    }
+    setDevices((await fetchList('/api/products')).map(mapDbProductToDevice));
   };
 
   const refetchBanners = async () => {
-    try {
-      const data = await api.get<any[]>('/api/banners');
-      if (data && data.length > 0) {
-        const mapped = (data || []).map(mapDbBannerToBanner).sort((a, b) => a.priority - b.priority);
-        setBanners(mapped);
-        sessionStorage.setItem('srisai_banners', JSON.stringify(mapped));
-      }
-    } catch (e) {
-      console.warn('Banners sync notice:', e);
-    }
+    setBanners((await fetchList('/api/banners')).map(mapDbBannerToBanner).sort((a,b) => a.priority - b.priority));
   };
 
   const refetchOrders = async () => {
-    try {
-      const data = await api.get<any[]>('/api/orders');
-      if (data && data.length > 0) {
-        const mapped = data.map(mapDbOrderToOrder).sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
-        setOrders(mapped);
-        sessionStorage.setItem('srisai_orders', JSON.stringify(mapped));
-      } else {
-        const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
-        if (parsed.length > 0) {
-          setOrders(parsed);
-          return;
-        }
-        setOrders(INITIAL_ORDERS);
-      }
-    } catch (err) {
-      console.warn('Orders query failed. Falling back to local/seed state:', err);
-      const parsed = safeReadSessionJson<Order[]>('srisai_orders', [], true);
-      setOrders(parsed.length > 0 ? parsed : INITIAL_ORDERS);
-    }
+    setOrders((await fetchList('/api/orders')).map(mapDbOrderToOrder)
+      .sort((a,b) => Date.parse(b.orderDate) - Date.parse(a.orderDate)));
   };
 
   const refetchAdmins = async () => {
@@ -469,21 +405,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refetchFlashSales = async () => {
-    try {
-      const data = await api.get<any[]>('/api/flash-sales');
-      if (data && data.length > 0) {
-        setFlashSales(data.map(mapDbFlashSaleToFlashSale));
-      } else {
-        setFlashSales(INITIAL_FLASH_SALES);
-      }
-    } catch {
-      setFlashSales(INITIAL_FLASH_SALES);
-    }
+    setFlashSales((await fetchList('/api/flash-sales')).map(mapDbFlashSaleToFlashSale));
   };
 
   const refetchAccessories = async () => {
-    const data = await api.get<any[]>('/api/accessories');
-    setAccessories((data || []).map(mapDbAccessoryToAccessory));
+    setAccessories((await fetchList('/api/accessories')).map(mapDbAccessoryToAccessory));
   };
 
   const refetchSettings = async () => {
@@ -527,11 +453,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setInstagramPosts(mapped);
         sessionStorage.setItem('srisai_instagram_posts', JSON.stringify(mapped));
       } else {
-        setInstagramPosts(INITIAL_INSTAGRAM_POSTS);
+        setInstagramPosts([]);
       }
     } catch (err) {
-      console.warn("instagram_posts query failed. Falling back to initial seed data.", err);
-      setInstagramPosts(INITIAL_INSTAGRAM_POSTS);
+      console.warn("instagram_posts query failed.", err);
+      setInstagramPosts([]);
     }
   };
 
@@ -539,19 +465,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const loadInitialData = async () => {
     try {
       setDbError(null);
+      setDbLoading(true);
 
       // Execute refetches in parallel safely
-      await Promise.allSettled([
+      const [catalog] = await Promise.allSettled([
         refetchProducts(),
         refetchBanners(),
-        refetchOrders(),
         refetchAdmins(),
         refetchFlashSales(),
         refetchAccessories(),
         refetchSettings(),
         refetchInstagram(),
-        refetchAuditLogs()
+        ...(currentUser && currentUser.role !== 'customer' ? [refetchOrders()] : []),
+        ...(currentUser?.role === 'super_admin' ? [refetchAuditLogs()] : [])
       ]);
+      if (catalog.status === 'rejected') setDbError('The catalog is unavailable. Check your connection and retry.');
 
     } catch (err: any) {
       console.warn('Data sync notice:', err);
@@ -567,8 +495,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const bypassDbConnection = () => {
     setDbError(null);
     setDbLoading(false);
-    if (devices.length === 0) setDevices(INITIAL_DEVICES);
-    if (banners.length === 0) setBanners(INITIAL_BANNERS);
   };
 
   useEffect(() => {
@@ -677,8 +603,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [comparisonList]);
 
   useEffect(() => {
-    sessionStorage.setItem('srisai_audit_logs', JSON.stringify(auditLogs));
-  }, [auditLogs]);
+    sessionStorage.removeItem('srisai_audit_logs');
+    sessionStorage.removeItem('srisai_orders');
+  }, []);
 
   useEffect(() => {
     sessionStorage.setItem('srisai_admin_role', adminRole);
@@ -923,7 +850,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
   // Order Placement
-  const createOrder = (
+  const createOrder = async (
     address: Address, 
     couponCode: string,
     deliveryType: 'home_delivery' | 'store_pickup',
@@ -931,7 +858,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     isPreorder = false,
     pickupDate?: string,
     pickupTime?: string
-  ): Order | null => {
+  ): Promise<Order | null> => {
     if (cart.length === 0) return null;
 
     const orderItems: OrderItem[] = cart.map(cartItem => {
@@ -948,7 +875,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ram: device.ram,
           storage: device.storage,
           quantity: cartItem.quantity,
-          price: device.offerPrice,
+          price: (() => {
+            const sale = flashSales.find(f => f.deviceId === device.id && f.enabled &&
+              Date.parse(f.startTime) <= Date.now() && Date.parse(f.endTime) > Date.now() &&
+              (!f.stockLimit || f.soldCount < f.stockLimit));
+            return sale && sale.discountPercentage > 0
+              ? Math.round(device.price * (1 - sale.discountPercentage / 100)) : device.offerPrice;
+          })(),
           imageUrl: device.images[0] || 'logo.jpg'
         };
       } else {
@@ -990,7 +923,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       expectedDelivery = 'Ready for Store Pickup';
     }
 
-    const gstAmount = Math.round((subtotal - discount) * 0.18); 
+    const gstAmount = Math.round((subtotal - discount) * 18 / 118);
     const total = subtotal - discount + deliveryFee;
 
     const pickupOtp = deliveryType === 'store_pickup' 
@@ -998,7 +931,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : undefined;
 
     const newOrder: Order = {
-      id: `SSM-ORD-${Date.now().toString().slice(-6)}`,
+      id: `SSM-ORD-${crypto.randomUUID()}`,
       customerEmail: currentUser?.email || 'walkin@customer.com',
       customerName: address.fullName,
       customerPhone: address.phone,
@@ -1034,114 +967,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       callLogs: []
     };
 
-    // Update stock levels & sales volumes
-    setDevices(prev => 
-      prev.map(d => {
-        const cartMatch = cart.find(item => item.deviceId === d.id);
-        if (cartMatch) {
-          const newStock = Math.max(0, d.stockCount - cartMatch.quantity);
-          
-          // Generate stock low warning alerts (1, 2, 5 units)
-          if (newStock === 0) {
-            addNotification('low_stock', `Product "${d.modelName}" is OUT OF STOCK (0 units remaining).`, { deviceId: d.id });
-          } else if (newStock === 1) {
-            addNotification('low_stock', `CRITICAL STOCK ALERT: "${d.modelName}" has only 1 unit remaining.`, { deviceId: d.id });
-          } else if (newStock === 2) {
-            addNotification('low_stock', `Stock Warning: "${d.modelName}" has 2 units remaining.`, { deviceId: d.id });
-          } else if (newStock <= 5) {
-            addNotification('low_stock', `Stock Warning: "${d.modelName}" has ${newStock} units remaining (below threshold 5).`, { deviceId: d.id });
-          }
-          
-          return {
-            ...d,
-            stockCount: newStock,
-            sales: d.sales + cartMatch.quantity
-          };
-        }
-        return d;
-      })
-    );
-
-    // Update accessory stock levels & sales volumes
-    setAccessories(prev =>
-      prev.map(a => {
-        const cartMatch = cart.find(item => item.deviceId === a.id);
-        if (cartMatch) {
-          const newStock = Math.max(0, a.stockCount - cartMatch.quantity);
-          if (newStock === 0) {
-            addNotification('low_stock', `Accessory "${a.name}" is OUT OF STOCK (0 units remaining).`, { deviceId: a.id });
-          } else if (newStock <= 5) {
-            addNotification('low_stock', `Accessory "${a.name}" has ${newStock} units remaining (below threshold 5).`, { deviceId: a.id });
-          }
-          return {
-            ...a,
-            stockCount: newStock,
-            sales: a.sales + cartMatch.quantity,
-            status: newStock === 0 ? 'out_of_stock' as const : a.status
-          };
-        }
-        return a;
-      })
-    );
-
-    // Update flash sales volumes if matching
-    setFlashSales(prev =>
-      prev.map(fs => {
-        const cartMatch = cart.find(item => item.deviceId === fs.deviceId);
-        if (cartMatch && fs.enabled) {
-          const newSoldCount = Math.min(fs.stockLimit, fs.soldCount + cartMatch.quantity);
-          if (newSoldCount >= fs.stockLimit) {
-            addNotification(
-              'sale_ending',
-              `Flash Sale for "${devices.find(d => d.id === fs.deviceId)?.modelName || 'device'}" has sold out!`,
-              { deviceId: fs.deviceId }
-            );
-          }
-          return {
-            ...fs,
-            soldCount: newSoldCount,
-            enabled: newSoldCount < fs.stockLimit ? fs.enabled : false
-          };
-        }
-        return fs;
-      })
-    );
-
-    // Record the Order in React State & Session Storage immediately
-    setOrders(prev => [newOrder, ...prev]);
-    const updatedOrders = [newOrder, ...orders];
-    sessionStorage.setItem('srisai_orders', JSON.stringify(updatedOrders));
-
-    // Persist updated product & accessory stock levels and sales to D1 database
-    cart.forEach(item => {
-      const dev = devices.find(d => d.id === item.deviceId);
-      if (dev) {
-        const updatedStock = Math.max(0, dev.stockCount - item.quantity);
-        const updatedSales = (dev.sales || 0) + item.quantity;
-        api.put(`/api/products/${encodeURIComponent(dev.id)}`, {
-          stock_count: updatedStock,
-          sales: updatedSales
-        }).catch(e => console.warn('Failed to sync product stock to D1:', e));
-      } else {
-        const acc = accessories.find(a => a.id === item.deviceId);
-        if (acc) {
-          const updatedStock = Math.max(0, acc.stockCount - item.quantity);
-          const updatedSales = (acc.sales || 0) + item.quantity;
-          api.put(`/api/accessories/${encodeURIComponent(acc.id)}`, {
-            stock_count: updatedStock,
-            sales: updatedSales,
-            status: updatedStock === 0 ? 'out_of_stock' : acc.status
-          }).catch(e => console.warn('Failed to sync accessory stock to D1:', e));
-        }
-      }
-    });
-
-    // Record the Order to API in D1
-    const dbOrder = mapOrderToDbOrder(newOrder);
-    api.post('/api/orders', dbOrder).catch((error) => {
-      console.error('Failed to save order to API:', error);
-    });
-
+    const saved = await api.post<any>('/api/orders', { ...mapOrderToDbOrder(newOrder), coupon: normCoupon });
+    if (saved?.id !== newOrder.id) throw new Error('Order confirmation unavailable. Check My Orders before retrying.');
+    setOrders(prev => [newOrder, ...prev.filter(o => o.id !== newOrder.id)]);
+    void Promise.allSettled([refetchProducts(), refetchAccessories(), refetchFlashSales()]);
     clearCart();
 
     // Trigger Admin notifications
@@ -1300,24 +1129,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refetchAuditLogs = async () => {
-    try {
-      const data = await api.get<any[]>('/api/audit-logs?limit=300');
-      if (Array.isArray(data) && data.length > 0) {
-        const mapped = data.map(mapDbAuditToAuditLog);
-        setAuditLogs(prev => {
-          const merged = new Map<string, AuditLog>();
-          for (const item of mapped) merged.set(item.id, item);
-          for (const localItem of prev) {
-            if (!merged.has(localItem.id)) merged.set(localItem.id, localItem);
-          }
-          return Array.from(merged.values())
-            .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-            .slice(0, 350);
-        });
-      }
-    } catch (err) {
-      console.warn('audit_logs refetch skipped/offline, keeping session logs:', err);
-    }
+    setAuditLogs((await fetchList('/api/audit-logs?limit=300')).map(mapDbAuditToAuditLog));
   };
 
   const inferModuleAndSeverity = (action: string): { module: AuditLog['module']; severity: AuditLog['severity'] } => {

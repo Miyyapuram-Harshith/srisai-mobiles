@@ -18,7 +18,7 @@ interface AdminDashboardProps {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs }) => {
   const { 
-    devices, accessories, orders, auditLogs, whatsAppAnalytics,
+    devices, orders, auditLogs, whatsAppAnalytics,
     refetchOrders, refetchProducts, refetchAccessories, refetchAuditLogs,
     currentUser, adminRole, showToast 
   } = useApp();
@@ -26,7 +26,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   const isSuperAdmin = currentUser?.role === 'super_admin' && adminRole === 'super_admin';
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastRefreshed, setLastRefreshed] = useState<string>(new Date().toLocaleTimeString('en-IN'));
+  const [lastRefreshed, setLastRefreshed] = useState('');
   const [opsRoleFilter, setOpsRoleFilter] = useState<string>('all');
   const [opsModuleFilter, setOpsModuleFilter] = useState<string>('all');
   const [opsSearch, setOpsSearch] = useState<string>('');
@@ -40,7 +40,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   const handleRefresh = async (silent = false) => {
     setIsRefreshing(true);
     try {
-      await Promise.allSettled([
+      await Promise.all([
         refetchOrders?.(),
         refetchProducts?.(),
         refetchAccessories?.(),
@@ -51,7 +51,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
         showToast('Dashboard metrics refreshed from database!', 'success');
       }
     } catch (err: any) {
-      console.error('Failed to refresh dashboard:', err);
+      setLastRefreshed('');
       if (!silent) {
         showToast('Failed to refresh live data: ' + err.message, 'error');
       }
@@ -61,12 +61,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   };
 
   // Metrics Calculations
-  const totalProductsCount = devices.length + (accessories?.length || 0);
   
   // Real-time Revenue & Orders Calculations
-  const todayDateStr = new Date().toISOString().split('T')[0];
-  const validOrders = orders.filter(o => o.status !== 'cancelled');
-  const ordersToday = validOrders.filter(o => o.orderDate && o.orderDate.startsWith(todayDateStr));
+  const storeDay = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+  const todayDateStr = storeDay(new Date());
+  const validOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'refunded' && o.paymentStatus === 'paid');
+  const orderDay = (o: typeof orders[number]) => {
+    const date = new Date(o.orderDate?.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/, '$1T$2Z'));
+    return Number.isFinite(date.getTime()) ? storeDay(date) : '';
+  };
+  const ordersToday = validOrders.filter(o => orderDay(o) === todayDateStr);
   const revenueToday = ordersToday.reduce((acc, o) => acc + (Number(o.total) || 0), 0);
 
   // Total products bought / units sold calculation
@@ -90,12 +94,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   const aov = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
 
   // Refunded amount
-  const totalRefunded = orders.reduce((acc, o) => acc + (Number(o.refundAmount) || 0), 0);
 
   // Status breakdown
   const pendingOrders = orders.filter(o => o.status === 'pending');
   const inTransitOrders = orders.filter(o => ['confirmed', 'packed', 'shipped', 'out_for_delivery'].includes(o.status));
-  const deliveredOrders = orders.filter(o => o.status === 'delivered');
 
   // Low stock warning list
   const lowStockProducts = devices.filter(d => d.stockCount <= 2 && d.status === 'available');
@@ -105,7 +107,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   const bestSelling = [...devices].sort((a, b) => b.sales - a.sales).slice(0, 5);
 
   // Top Purchasing Cities (Null-Safe)
-  const cityCount = orders.reduce((acc: Record<string, number>, o) => {
+  const cityCount = validOrders.reduce((acc: Record<string, number>, o) => {
     let city = 'Store Pickup';
     if (o.shippingAddress && typeof o.shippingAddress === 'object' && o.shippingAddress.city) {
       city = o.shippingAddress.city;
@@ -118,7 +120,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
   const topCities = Object.entries(cityCount).sort((a, b) => b[1] - a[1]).slice(0, 4);
 
   // Best Selling Brands list (Null-Safe)
-  const brandSales = orders.reduce((acc: Record<string, number>, o) => {
+  const brandSales = validOrders.reduce((acc: Record<string, number>, o) => {
     if (Array.isArray(o.items)) {
       o.items.forEach(item => {
         if (item && item.brand) {
@@ -132,15 +134,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
 
   // 📈 REAL 7-DAY REVENUE CALCULATION
   const now = new Date();
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const chartData = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - (6 - i));
-    const dateStr = d.toISOString().split('T')[0];
-    const dayLabel = dayNames[d.getDay()];
-
-    const dayRevenue = orders
-      .filter(o => o.orderDate && o.orderDate.startsWith(dateStr) && o.status !== 'cancelled')
+    const d = new Date(now.getTime() - (6 - i) * 86400000);
+    const dateStr = storeDay(d);
+    const dayLabel = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short' });
+    const dayRevenue = validOrders.filter(o => orderDay(o) === dateStr)
       .reduce((acc, o) => acc + (Number(o.total) || 0), 0);
 
     return {
@@ -171,13 +169,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span>SriSai Operations Dashboard</span>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '2px 8px', borderRadius: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
-              LIVE
-            </span>
+            <span role="status" style={{fontSize: 12, color: isRefreshing ? 'var(--text-muted)' : lastRefreshed ? 'var(--success)' : 'var(--error)'}}>
+            {isRefreshing ? 'SYNCING' : lastRefreshed ? 'SYNCED' : 'SYNC FAILED'}
+          </span>
           </h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
-            Real-time business intelligence, live D1 order metrics, and diagnostic audit logs. (Last synced: {lastRefreshed})
+            {isRefreshing ? 'Checking store records…' : lastRefreshed ? 'Last refreshed at ' + lastRefreshed : 'Figures may be incomplete or outdated. Retry sync.'} Sales include only orders marked paid.
           </p>
         </div>
 
@@ -217,7 +214,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
             <IndianRupee size={20} />
           </div>
           <div>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>TOTAL REVENUE</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>PAID ORDER VALUE</span>
             <span style={{ fontSize: '20px', fontWeight: 800 }}>₹{totalRevenue.toLocaleString('en-IN')}</span>
           </div>
         </div>
@@ -310,7 +307,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
             <TrendingUp size={20} />
           </div>
           <div>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>AVG. ORDER VALUE</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>AVG. PAID ORDER</span>
             <span style={{ fontSize: '20px', fontWeight: 800 }}>₹{aov.toLocaleString('en-IN')}</span>
           </div>
         </div>
@@ -362,7 +359,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <span style={{ fontSize: '14px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
               <BarChart2 size={16} style={{ color: 'var(--primary)' }} />
-              <span>Real 7-Day Revenue Trend</span>
+              <span>Paid orders by order date · 7 days</span>
             </span>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
               Total 7D: ₹{chartData.reduce((acc, d) => acc + d.revenue, 0).toLocaleString('en-IN')}

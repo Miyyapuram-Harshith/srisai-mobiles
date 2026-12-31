@@ -1,3 +1,4 @@
+import { escapeCsv } from '../utils/escapeHtml';
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { AuditModule } from '../types';
@@ -107,7 +108,6 @@ export const AuditLogManager: React.FC = () => {
 
   const handleExportCsv = () => {
     const headers = ['Date', 'Time', 'Actor', 'Email', 'Role', 'Module', 'Severity', 'Entity', 'Action', 'Field Changes', 'Origin IP'];
-    const escapeCsv = (val: string) => `"${String(val || '').replace(/"/g, '""')}"`;
     const rows = filteredLogs.map(log => {
       const meta = resolveAuditLogMeta(log);
       const safeChanges = Array.isArray(log.changes) ? log.changes : [];

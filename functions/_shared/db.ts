@@ -100,6 +100,9 @@ export function generateId(): string {
  */
 export function buildInsertQuery(tableName: string, data: Record<string, any>) {
   const serialized = serializeJsonFields(data, tableName);
+  if (Object.keys(serialized).some(key => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key))) {
+    throw new Error('Invalid database field');
+  }
   const keys = Object.keys(serialized).filter(k => serialized[k] !== undefined);
   const columns = keys.map(k => `"${k}"`).join(', ');
   const placeholders = keys.map(() => '?').join(', ');
@@ -115,6 +118,9 @@ export function buildInsertQuery(tableName: string, data: Record<string, any>) {
  */
 export function buildUpsertQuery(tableName: string, data: Record<string, any>, conflictKey = 'id') {
   const serialized = serializeJsonFields(data, tableName);
+  if (Object.keys(serialized).some(key => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key))) {
+    throw new Error('Invalid database field');
+  }
   const keys = Object.keys(serialized).filter(k => serialized[k] !== undefined);
   const columns = keys.map(k => `"${k}"`).join(', ');
   const placeholders = keys.map(() => '?').join(', ');
@@ -131,6 +137,9 @@ export function buildUpsertQuery(tableName: string, data: Record<string, any>, c
  */
 export function buildUpdateQuery(tableName: string, id: string, data: Record<string, any>, idCol = 'id') {
   const serialized = serializeJsonFields(data, tableName);
+  if (Object.keys(serialized).some(key => !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key))) {
+    throw new Error('Invalid database field');
+  }
   const keys = Object.keys(serialized).filter(k => k !== idCol && serialized[k] !== undefined);
   const setClauses = keys.map(k => `"${k}" = ?`).join(', ');
   const values = keys.map(k => serialized[k]);

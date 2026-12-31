@@ -40,21 +40,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = await context.request.json() as Record<string, any>;
     if (!body) return errorResponse('Missing request body', 'BAD_REQUEST', 400);
 
-    // Inspect existing columns in D1 orders table
-    let existingCols = new Set<string>();
-    try {
-      const { results: cols } = await context.env.DB.prepare('PRAGMA table_info(orders)').all();
-      existingCols = new Set((cols || []).map((c: any) => c.name));
-    } catch (e) {
-      console.warn('Could not read PRAGMA table_info(orders):', e);
-    }
-
-    let sanitizedBody = body;
-    if (existingCols.size > 0) {
-      sanitizedBody = Object.fromEntries(
-        Object.entries(body).filter(([k]) => existingCols.has(k))
-      );
-    }
+    const fields = new Set(['status', 'timeline', 'internal_notes', 'call_logs', 'delivery_partner',
+      'delivery_executive_name', 'delivery_executive_phone', 'tracking_number', 'estimated_delivery_date',
+      'actual_delivery_date', 'collected_by', 'collection_time', 'pickup_date', 'pickup_time',
+      'return_reason', 'return_approval_status']);
+    const sanitizedBody = Object.fromEntries(Object.entries(body).filter(([key]) => fields.has(key)));
+    if (!Object.keys(sanitizedBody).length) return errorResponse('No editable fields', 'INVALID', 400);
 
     const { sql, values } = buildUpdateQuery('orders', id, sanitizedBody);
     await context.env.DB.prepare(sql).bind(...values).run();

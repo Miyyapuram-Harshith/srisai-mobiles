@@ -62,7 +62,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     if (device) {
       const activeFlash = flashSales?.find(fs => 
         fs.deviceId === device.id && 
-        fs.enabled && 
+        fs.enabled && new Date(fs.startTime).getTime() <= Date.now() &&
         new Date(fs.endTime).getTime() > Date.now() && 
         (fs.stockLimit === 0 || fs.soldCount < fs.stockLimit)
       );
@@ -138,7 +138,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     }
   }
 
-  const gstAmount = Math.round((subtotal - discount) * 0.18); // inclusive breakdown
+  const gstAmount = Math.round((subtotal - discount) * 18 / 118); // inclusive breakdown
   const grandTotal = subtotal - discount + deliveryFee;
 
   const handleApplyCoupon = (e: React.FormEvent) => {
@@ -278,22 +278,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     // Determine preorder
     const isPreorder = cartWithDetails.some(item => !item.isAccessory && item.stockCount === 0);
 
-    const order = createOrder(
-      deliveryType === 'home_delivery' ? selectedAddress! : dummyAddr,
-      appliedCoupon || '',
-      deliveryType,
-      paymentMethod,
-      isPreorder,
-      deliveryType === 'store_pickup' ? pickupDate : undefined,
-      deliveryType === 'store_pickup' ? pickupTime : undefined
-    );
+    setPaying(true);
+    try {
+      const order = await createOrder(
+        deliveryType === 'home_delivery' ? selectedAddress! : dummyAddr,
+        appliedCoupon || '',
+        deliveryType,
+        paymentMethod,
+        isPreorder,
+        deliveryType === 'store_pickup' ? pickupDate : undefined,
+        deliveryType === 'store_pickup' ? pickupTime : undefined
+      );
 
-    if (order) {
-      setOrderSuccess(order);
-      handleRemoveCoupon();
-      setIsCheckingOut(false);
-    } else {
-      alert('Failed to process order. Please verify pincode serviceability.');
+      if (order) {
+        setOrderSuccess(order);
+        handleRemoveCoupon();
+        setIsCheckingOut(false);
+      } else {
+        alert('Failed to process order. Please verify pincode serviceability.');
+      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Order could not be confirmed. Check My Orders before retrying.');
+    } finally {
+      setPaying(false);
     }
   };
 

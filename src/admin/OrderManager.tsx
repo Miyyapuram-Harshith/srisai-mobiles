@@ -1,3 +1,4 @@
+import { escapeHtml, escapeCsv, spreadsheetText } from '../utils/escapeHtml';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { Order, OrderStatus, Address } from '../types';
@@ -27,9 +28,9 @@ const ORDER_DIFF_FIELDS: DiffFieldSpec<Order>[] = [
   { key: 'callLogs', label: 'Call Logs' },
 ];
 import { 
-  Search, Copy, Check, Eye, Trash2, ArrowUpDown, ChevronLeft, ChevronRight, 
-  Download, Printer, Send, MessageCircle, FileText, Landmark, Clock, 
-  MapPin, DollarSign, ExternalLink, X
+  Search, Eye, ArrowUpDown, ChevronLeft, ChevronRight,
+  Download, Printer, Send, MessageCircle, FileText, Clock,
+  MapPin, ExternalLink, X
 } from 'lucide-react';
 
 interface OrderManagerProps {
@@ -323,17 +324,17 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
       new Date(o.orderDate).toLocaleDateString('en-IN'),
       o.customerName,
       o.customerPhone,
-      `"${o.shippingAddress.houseNumber || ''} ${o.shippingAddress.streetName || ''} ${o.shippingAddress.city}"`,
+      `${o.shippingAddress.houseNumber || ''} ${o.shippingAddress.streetName || ''} ${o.shippingAddress.city}`,
       o.shippingAddress.pincode,
-      `"${o.items.map(i => `${i.brand} ${i.modelName}`).join(', ')}"`,
+      `${o.items.map(i => `${i.brand} ${i.modelName}`).join(', ')}`,
       o.items.reduce((sum, i) => sum + i.quantity, 0),
       o.paymentMethod.toUpperCase(),
       o.total,
       o.status.toUpperCase()
     ]);
     const csvContent = "data:text/csv;charset=utf-8," 
-      + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+      + [headers.join(','), ...rows.map(e => e.map(escapeCsv).join(','))].join('\n');
+    const encodedUri = csvContent.replaceAll('%', '%25').replaceAll('#', '%23').replaceAll('\n', '%0A');
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     link.setAttribute("download", `${title.replace(/\s+/g, '_')}_${Date.now()}.csv`);
@@ -350,17 +351,17 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
     html += `<tr><th>Order ID</th><th>Date</th><th>Customer Name</th><th>Mobile Number</th><th>Address</th><th>Pincode</th><th>Products</th><th>Quantity</th><th>Payment Method</th><th>Order Amount</th><th>Order Status</th></tr>`;
     data.forEach(o => {
       html += `<tr>
-        <td>${o.id}</td>
-        <td>${new Date(o.orderDate).toLocaleDateString('en-IN')}</td>
-        <td>${o.customerName}</td>
-        <td>${o.customerPhone}</td>
-        <td>${o.shippingAddress.houseNumber || ''} ${o.shippingAddress.streetName || ''} ${o.shippingAddress.city}</td>
-        <td>${o.shippingAddress.pincode}</td>
-        <td>${o.items.map(i => `${i.brand} ${i.modelName}`).join(', ')}</td>
-        <td>${o.items.reduce((sum, i) => sum + i.quantity, 0)}</td>
-        <td>${o.paymentMethod.toUpperCase()}</td>
-        <td>${o.total}</td>
-        <td>${o.status.toUpperCase()}</td>
+        <td>${escapeHtml(spreadsheetText(o.id))}</td>
+        <td>${escapeHtml(spreadsheetText(new Date(o.orderDate).toLocaleDateString('en-IN')))}</td>
+        <td>${escapeHtml(spreadsheetText(o.customerName))}</td>
+        <td>${escapeHtml(spreadsheetText(o.customerPhone))}</td>
+        <td>${escapeHtml(spreadsheetText(o.shippingAddress.houseNumber || ''))} ${escapeHtml(spreadsheetText(o.shippingAddress.streetName || ''))} ${escapeHtml(spreadsheetText(o.shippingAddress.city))}</td>
+        <td>${escapeHtml(spreadsheetText(o.shippingAddress.pincode))}</td>
+        <td>${o.items.map(i => `${escapeHtml(spreadsheetText(i.brand))} ${escapeHtml(spreadsheetText(i.modelName))}`).join(', ')}</td>
+        <td>${escapeHtml(spreadsheetText(o.items.reduce((sum, i) => sum + i.quantity, 0)))}</td>
+        <td>${escapeHtml(spreadsheetText(o.paymentMethod.toUpperCase()))}</td>
+        <td>${escapeHtml(spreadsheetText(o.total))}</td>
+        <td>${escapeHtml(spreadsheetText(o.status.toUpperCase()))}</td>
       </tr>`;
     });
     html += `</table></body></html>`;
@@ -382,7 +383,7 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
     printWindow.document.write(`
       <html>
         <head>
-          <title>${title}</title>
+          <title>${escapeHtml(title)}</title>
           <style>
             body { font-family: sans-serif; padding: 20px; }
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
@@ -392,8 +393,8 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
           </style>
         </head>
         <body>
-          <h2>${title}</h2>
-          <p>Generated on: ${new Date().toLocaleString('en-IN')}</p>
+          <h2>${escapeHtml(title)}</h2>
+          <p>Generated on: ${escapeHtml(new Date().toLocaleString('en-IN'))}</p>
           <table>
             <thead>
               <tr>
@@ -410,14 +411,14 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
             <tbody>
               ${data.map(o => `
                 <tr>
-                  <td>${o.id}</td>
-                  <td>${new Date(o.orderDate).toLocaleDateString('en-IN')}</td>
-                  <td>${o.customerName}</td>
-                  <td>${o.customerPhone}</td>
-                  <td>${o.items.map(i => `${i.brand} ${i.modelName} (x${i.quantity})`).join('<br/>')}</td>
-                  <td>₹${o.total.toLocaleString('en-IN')}</td>
-                  <td>${o.paymentMethod.toUpperCase()} (${o.paymentStatus})</td>
-                  <td>${o.status.toUpperCase()}</td>
+                  <td>${escapeHtml(o.id)}</td>
+                  <td>${escapeHtml(new Date(o.orderDate).toLocaleDateString('en-IN'))}</td>
+                  <td>${escapeHtml(o.customerName)}</td>
+                  <td>${escapeHtml(o.customerPhone)}</td>
+                  <td>${o.items.map(i => `${escapeHtml(i.brand)} ${escapeHtml(i.modelName)} (x${escapeHtml(i.quantity)})`).join('<br/>')}</td>
+                  <td>₹${escapeHtml(o.total.toLocaleString('en-IN'))}</td>
+                  <td>${escapeHtml(o.paymentMethod.toUpperCase())} (${escapeHtml(o.paymentStatus)})</td>
+                  <td>${escapeHtml(o.status.toUpperCase())}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -429,7 +430,7 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
       </html>
     `);
     printWindow.document.close();
-    addAuditLog(`Exported ${title} as PDF`, currentUser?.name || 'Admin');
+    addAuditLog(`Exported ${escapeHtml(title)} as PDF`, currentUser?.name || 'Admin');
   };
 
   // GST Monospace Monochromic Monologue Print layouts
@@ -441,7 +442,7 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
     printWindow.document.write(`
       <html>
         <head>
-          <title>GST Invoice - ${order.id}</title>
+          <title>GST Invoice - ${escapeHtml(order.id)}</title>
           <style>
             body { font-family: 'Courier New', Courier, monospace; padding: 30px; line-height: 1.5; color: #000; }
             .header { text-align: center; border-bottom: 2px dashed #000; padding-bottom: 15px; margin-bottom: 20px; }
@@ -469,21 +470,21 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
           <div class="invoice-details">
             <div>
               <div class="section-title">BILL TO:</div>
-              <strong>Name:</strong> ${order.customerName}<br/>
-              <strong>Phone:</strong> ${order.customerPhone}<br/>
+              <strong>Name:</strong> ${escapeHtml(order.customerName)}<br/>
+              <strong>Phone:</strong> ${escapeHtml(order.customerPhone)}<br/>
               <strong>Address:</strong><br/>
-              ${order.shippingAddress.houseNumber || ''} ${order.shippingAddress.apartmentName || ''}<br/>
-              ${order.shippingAddress.streetName || ''}, ${order.shippingAddress.areaColony || ''}<br/>
-              ${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}
+              ${escapeHtml(order.shippingAddress.houseNumber || '')} ${escapeHtml(order.shippingAddress.apartmentName || '')}<br/>
+              ${escapeHtml(order.shippingAddress.streetName || '')}, ${escapeHtml(order.shippingAddress.areaColony || '')}<br/>
+              ${escapeHtml(order.shippingAddress.city)}, ${escapeHtml(order.shippingAddress.state)} - ${escapeHtml(order.shippingAddress.pincode)}
             </div>
             <div style="text-align: right;">
               <div class="section-title">INVOICE INFO:</div>
-              <strong>Invoice No:</strong> SSM-INV-${order.id.slice(-6)}<br/>
-              <strong>Order ID:</strong> ${order.id}<br/>
-              <strong>Date:</strong> ${new Date(order.orderDate).toLocaleString('en-IN')}<br/>
-              <strong>Delivery Mode:</strong> ${order.deliveryType === 'home_delivery' ? 'Home Delivery' : 'Store Pickup'}<br/>
-              <strong>Payment Method:</strong> ${order.paymentMethod.toUpperCase()}<br/>
-              <strong>Payment Status:</strong> ${order.paymentStatus.toUpperCase()}
+              <strong>Invoice No:</strong> SSM-INV-${escapeHtml(order.id.slice(-6))}<br/>
+              <strong>Order ID:</strong> ${escapeHtml(order.id)}<br/>
+              <strong>Date:</strong> ${escapeHtml(new Date(order.orderDate).toLocaleString('en-IN'))}<br/>
+              <strong>Delivery Mode:</strong> ${escapeHtml(order.deliveryType === 'home_delivery' ? 'Home Delivery' : 'Store Pickup')}<br/>
+              <strong>Payment Method:</strong> ${escapeHtml(order.paymentMethod.toUpperCase())}<br/>
+              <strong>Payment Status:</strong> ${escapeHtml(order.paymentStatus.toUpperCase())}
             </div>
           </div>
 
@@ -502,26 +503,26 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
               ${order.items.map(item => `
                 <tr>
                   <td>
-                    <strong>${item.brand} ${item.modelName}</strong><br/>
-                    Color: ${item.color} | Variant: ${item.ram}/${item.storage}
+                    <strong>${escapeHtml(item.brand)} ${escapeHtml(item.modelName)}</strong><br/>
+                    Color: ${escapeHtml(item.color)} | Variant: ${escapeHtml(item.ram)}/${escapeHtml(item.storage)}
                   </td>
-                  <td>${item.quantity}</td>
-                  <td>₹${Math.round(item.price * 0.82).toLocaleString('en-IN')}</td>
+                  <td>${escapeHtml(item.quantity)}</td>
+                  <td>₹${escapeHtml(Math.round(item.price * 100 / 118).toLocaleString('en-IN'))}</td>
                   <td>18% (9% CGST + 9% SGST)</td>
-                  <td>₹${Math.round(item.price * 0.18).toLocaleString('en-IN')}</td>
-                  <td>₹${item.price.toLocaleString('en-IN')}</td>
+                  <td>₹${escapeHtml(Math.round(item.price * item.quantity * 18 / 118).toLocaleString('en-IN'))}</td>
+                  <td>₹${escapeHtml((item.price * item.quantity).toLocaleString('en-IN'))}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
 
           <div class="totals">
-            <div>Subtotal (Excl. GST): <strong>₹${Math.round((order.subtotal - order.discount) * 0.82).toLocaleString('en-IN')}</strong></div>
-            <div>Discount Applied: <strong>- ₹${order.discount.toLocaleString('en-IN')}</strong></div>
-            <div>CGST (9%): <strong>₹${cgst.toLocaleString('en-IN')}</strong></div>
-            <div>SGST (9%): <strong>₹${sgst.toLocaleString('en-IN')}</strong></div>
-            ${order.deliveryFee > 0 ? `<div>Delivery Charges: <strong>₹${order.deliveryFee}</strong></div>` : ''}
-            <div style="font-size: 16px; margin-top: 5px;">GRAND TOTAL: <strong>₹${order.total.toLocaleString('en-IN')}</strong></div>
+            <div>Subtotal (Excl. GST): <strong>₹${escapeHtml(Math.round((order.subtotal - order.discount) * 100 / 118).toLocaleString('en-IN'))}</strong></div>
+            <div>Discount Applied: <strong>- ₹${escapeHtml(order.discount.toLocaleString('en-IN'))}</strong></div>
+            <div>CGST (9%): <strong>₹${escapeHtml(cgst.toLocaleString('en-IN'))}</strong></div>
+            <div>SGST (9%): <strong>₹${escapeHtml(sgst.toLocaleString('en-IN'))}</strong></div>
+            ${order.deliveryFee > 0 ? `<div>Delivery Charges: <strong>₹${escapeHtml(order.deliveryFee)}</strong></div>` : ''}
+            <div style="font-size: 16px; margin-top: 5px;">GRAND TOTAL: <strong>₹${escapeHtml(order.total.toLocaleString('en-IN'))}</strong></div>
           </div>
 
           <div class="footer">
@@ -777,52 +778,6 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
     }
     setShowRefundSection(false);
     setRefundAmountInput('');
-  };
-
-  // Simulated screenshot upload selector
-  const handleSimulateScreenshot = () => {
-    // Generate a simulated gradient UPI receipt image
-    const canvas = document.createElement('canvas');
-    canvas.width = 300;
-    canvas.height = 400;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-      gradient.addColorStop(0, '#10b981');
-      gradient.addColorStop(1, '#047857');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 300, 400);
-      
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('UPI Payment Successful', 20, 50);
-      
-      ctx.font = '14px sans-serif';
-      ctx.fillText(`Amount: ₹${activeOrder?.total.toLocaleString('en-IN')}`, 20, 100);
-      ctx.fillText(`Txn ID: UPI${Date.now()}`, 20, 130);
-      ctx.fillText(`Date: ${new Date().toLocaleDateString()}`, 20, 160);
-      ctx.fillText('Payee: Sri Sai Mobiles', 20, 190);
-      
-      ctx.beginPath();
-      ctx.arc(150, 300, 40, 0, 2 * Math.PI);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-      ctx.fill();
-      
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 40px sans-serif';
-      ctx.fillText('✓', 135, 315);
-
-      const dataUrl = canvas.toDataURL();
-      if (activeOrder) {
-        updateOrderPayment(activeOrder.id, {
-          paymentScreenshot: dataUrl,
-          paymentStatus: 'paid'
-        });
-        const updated = orders.find(o => o.id === activeOrder.id);
-        if (updated) setActiveOrder(updated);
-        alert('Simulated UPI receipt screenshot uploaded successfully!');
-      }
-    }
   };
 
   const handleOpenOrderDetails = (order: Order) => {
@@ -1602,7 +1557,7 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px' }}>
                       <div style={{ display: 'flex', justifySelf: 'space-between', justifyContent: 'space-between' }}>
                         <span>Subtotal (Excl. Tax)</span>
-                        <span>₹{Math.round((activeOrder.subtotal - activeOrder.discount) * 0.82).toLocaleString('en-IN')}</span>
+                        <span>₹{Math.round((activeOrder.subtotal - activeOrder.discount) * 100 / 118).toLocaleString('en-IN')}</span>
                       </div>
                       {activeOrder.discount > 0 && (
                         <div style={{ display: 'flex', justifySelf: 'space-between', justifyContent: 'space-between', color: 'var(--success)' }}>
@@ -1683,14 +1638,7 @@ export const OrderManager: React.FC<OrderManagerProps> = ({ defaultFilter }) => 
                           />
                         </div>
                       ) : (
-                        <button 
-                          onClick={handleSimulateScreenshot}
-                          className="premium-btn btn-secondary"
-                          style={{ padding: '5px 10px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '4px', width: '100%', justifyContent: 'center' }}
-                        >
-                          <DollarSign size={13} />
-                          <span>Simulate UPI Screenshot Upload</span>
-                        </button>
+                        <span>No receipt attached</span>
                       )}
                     </div>
 

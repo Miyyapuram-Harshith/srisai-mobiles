@@ -1,3 +1,4 @@
+import { escapeHtml } from '../utils/escapeHtml';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { Order, OrderStatus } from '../types';
@@ -117,19 +118,8 @@ export const CustomerOrdersPage: React.FC = () => {
 
   // Helper to load & combine orders
   const loadOrders = async () => {
-    let localList: Order[] = [];
-    try {
-      const saved = sessionStorage.getItem('srisai_orders');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) localList = parsed;
-      }
-    } catch (e) {
-      console.warn('Failed to parse session orders:', e);
-    }
-
     const combinedMap = new Map<string, Order>();
-    [...contextOrders, ...localList].forEach(o => {
+    contextOrders.filter(o => currentUser?.email && o.customerEmail === currentUser.email).forEach(o => {
       if (o && o.id) combinedMap.set(o.id, o);
     });
 
@@ -298,14 +288,14 @@ export const CustomerOrdersPage: React.FC = () => {
 
     const itemsHtml = (order.items || []).map((item, idx) => `
       <tr style="border-bottom: 1px solid #e5e7eb;">
-        <td style="padding: 10px 8px; font-size: 13px;">${idx + 1}</td>
+        <td style="padding: 10px 8px; font-size: 13px;">${escapeHtml(idx + 1)}</td>
         <td style="padding: 10px 8px; font-size: 13px;">
-          <strong>${item.brand} ${item.modelName}</strong><br/>
-          <span style="color: #6b7280; font-size: 12px;">Color: ${item.color} ${item.ram ? `| ${item.ram}/${item.storage}` : ''}</span>
+          <strong>${escapeHtml(item.brand)} ${escapeHtml(item.modelName)}</strong><br/>
+          <span style="color: #6b7280; font-size: 12px;">Color: ${escapeHtml(item.color)} ${item.ram ? `| ${escapeHtml(item.ram)}/${escapeHtml(item.storage)}` : ''}</span>
         </td>
-        <td style="padding: 10px 8px; font-size: 13px; text-align: center;">${item.quantity}</td>
-        <td style="padding: 10px 8px; font-size: 13px; text-align: right;">₹${(item.price || 0).toLocaleString('en-IN')}</td>
-        <td style="padding: 10px 8px; font-size: 13px; text-align: right; font-weight: bold;">₹${((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN')}</td>
+        <td style="padding: 10px 8px; font-size: 13px; text-align: center;">${escapeHtml(item.quantity)}</td>
+        <td style="padding: 10px 8px; font-size: 13px; text-align: right;">₹${escapeHtml((item.price || 0).toLocaleString('en-IN'))}</td>
+        <td style="padding: 10px 8px; font-size: 13px; text-align: right; font-weight: bold;">₹${escapeHtml(((item.price || 0) * (item.quantity || 1)).toLocaleString('en-IN'))}</td>
       </tr>
     `).join('');
 
@@ -313,7 +303,7 @@ export const CustomerOrdersPage: React.FC = () => {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Tax Invoice #${order.id} - Sri Sai Mobiles</title>
+          <title>Tax Invoice #${escapeHtml(order.id)} - Sri Sai Mobiles</title>
           <style>
             body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #111827; margin: 0; padding: 24px; }
             .invoice-box { max-width: 760px; margin: auto; border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
@@ -344,9 +334,9 @@ export const CustomerOrdersPage: React.FC = () => {
               <div style="text-align: right;">
                 <div style="font-size: 18px; font-weight: 800; color: #111827;">RETAIL TAX INVOICE</div>
                 <div style="font-size: 12px; color: #4b5563; margin-top: 4px; line-height: 1.4;">
-                  Invoice No: <strong>INV-${order.id.replace(/\D/g, '').slice(-8) || order.id}</strong><br/>
-                  Order ID: <strong>#${order.id}</strong><br/>
-                  Date: <strong>${formattedDate}</strong>
+                  Invoice No: <strong>INV-${escapeHtml(order.id.replace(/\D/g, '').slice(-8) || order.id)}</strong><br/>
+                  Order ID: <strong>#${escapeHtml(order.id)}</strong><br/>
+                  Date: <strong>${escapeHtml(formattedDate)}</strong>
                 </div>
               </div>
             </div>
@@ -354,20 +344,20 @@ export const CustomerOrdersPage: React.FC = () => {
             <div style="display: flex; justify-content: space-between; gap: 20px; margin-bottom: 20px;">
               <div style="flex: 1; font-size: 12px; line-height: 1.5;">
                 <strong style="color: #6b7280; text-transform: uppercase;">Billed / Shipped To:</strong><br/>
-                <span style="font-size: 14px; font-weight: bold;">${order.customerName || 'Customer'}</span><br/>
-                Phone: ${order.customerPhone || 'N/A'}<br/>
-                Email: ${order.customerEmail || 'N/A'}<br/>
+                <span style="font-size: 14px; font-weight: bold;">${escapeHtml(order.customerName || 'Customer')}</span><br/>
+                Phone: ${escapeHtml(order.customerPhone || 'N/A')}<br/>
+                Email: ${escapeHtml(order.customerEmail || 'N/A')}<br/>
                 ${order.shippingAddress ? `
-                  ${order.shippingAddress.houseNumber || ''} ${order.shippingAddress.apartmentName || ''}, ${order.shippingAddress.streetName || ''}<br/>
-                  ${order.shippingAddress.areaColony || ''}, ${order.shippingAddress.city || ''}, ${order.shippingAddress.state || ''} - ${order.shippingAddress.pincode || ''}
+                  ${escapeHtml(order.shippingAddress.houseNumber || '')} ${escapeHtml(order.shippingAddress.apartmentName || '')}, ${escapeHtml(order.shippingAddress.streetName || '')}<br/>
+                  ${escapeHtml(order.shippingAddress.areaColony || '')}, ${escapeHtml(order.shippingAddress.city || '')}, ${escapeHtml(order.shippingAddress.state || '')} - ${escapeHtml(order.shippingAddress.pincode || '')}
                 ` : 'Store Pickup Collection'}
               </div>
               <div style="flex: 1; font-size: 12px; text-align: right; line-height: 1.5;">
                 <strong style="color: #6b7280; text-transform: uppercase;">Order & Delivery Details:</strong><br/>
-                Delivery Type: <strong>${order.deliveryType === 'store_pickup' ? 'Store Pickup' : 'Home Delivery'}</strong><br/>
-                Payment Mode: <strong>${order.paymentMethod.toUpperCase()}</strong> (${order.paymentStatus.toUpperCase()})<br/>
-                ${order.trackingNumber ? `Courier AWB: <strong>${order.trackingNumber}</strong><br/>` : ''}
-                Status: <strong>${order.status.toUpperCase()}</strong>
+                Delivery Type: <strong>${escapeHtml(order.deliveryType === 'store_pickup' ? 'Store Pickup' : 'Home Delivery')}</strong><br/>
+                Payment Mode: <strong>${escapeHtml(order.paymentMethod.toUpperCase())}</strong> (${escapeHtml(order.paymentStatus.toUpperCase())})<br/>
+                ${order.trackingNumber ? `Courier AWB: <strong>${escapeHtml(order.trackingNumber)}</strong><br/>` : ''}
+                Status: <strong>${escapeHtml(order.status.toUpperCase())}</strong>
               </div>
             </div>
 
@@ -389,25 +379,25 @@ export const CustomerOrdersPage: React.FC = () => {
             <table class="totals-table">
               <tr>
                 <td style="color: #6b7280;">Subtotal:</td>
-                <td style="text-align: right;">₹${(order.subtotal || order.total).toLocaleString('en-IN')}</td>
+                <td style="text-align: right;">₹${escapeHtml((order.subtotal || order.total).toLocaleString('en-IN'))}</td>
               </tr>
               ${order.discount ? `
                 <tr>
                   <td style="color: #10b981;">Discount:</td>
-                  <td style="text-align: right; color: #10b981;">- ₹${order.discount.toLocaleString('en-IN')}</td>
+                  <td style="text-align: right; color: #10b981;">- ₹${escapeHtml(order.discount.toLocaleString('en-IN'))}</td>
                 </tr>
               ` : ''}
               <tr>
                 <td style="color: #6b7280;">GST (18% Incl.):</td>
-                <td style="text-align: right;">₹${(order.gstAmount || Math.round(order.total * 0.18 / 1.18)).toLocaleString('en-IN')}</td>
+                <td style="text-align: right;">₹${escapeHtml((order.gstAmount || Math.round(order.total * 0.18 / 1.18)).toLocaleString('en-IN'))}</td>
               </tr>
               <tr>
                 <td style="color: #6b7280;">Shipping:</td>
-                <td style="text-align: right;">${order.deliveryFee ? `₹${order.deliveryFee}` : '<strong style="color: #10b981;">FREE</strong>'}</td>
+                <td style="text-align: right;">${order.deliveryFee ? `₹${escapeHtml(order.deliveryFee)}` : '<strong style="color: #10b981;">FREE</strong>'}</td>
               </tr>
               <tr style="border-top: 2px solid #111827;">
                 <td style="font-weight: 800; font-size: 15px; padding-top: 8px;">Total Paid:</td>
-                <td style="text-align: right; font-weight: 800; font-size: 16px; color: #2563eb; padding-top: 8px;">₹${(order.total || 0).toLocaleString('en-IN')}</td>
+                <td style="text-align: right; font-weight: 800; font-size: 16px; color: #2563eb; padding-top: 8px;">₹${escapeHtml((order.total || 0).toLocaleString('en-IN'))}</td>
               </tr>
             </table>
 

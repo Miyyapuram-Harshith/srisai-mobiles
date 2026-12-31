@@ -4,9 +4,6 @@
  */
 
 const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Content-Type': 'application/json',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
@@ -30,6 +27,7 @@ export function successResponse(data: any, status = 200): Response {
  * { success: false, error: { code: "...", message: "..." } }
  */
 export function errorResponse(message: string, code = 'INTERNAL_ERROR', status = 500): Response {
+  if (status === 500) message = 'Store request failed. Please retry.';
   return new Response(JSON.stringify({ success: false, error: { code, message } }), {
     status,
     headers: CORS_HEADERS,

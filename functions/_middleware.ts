@@ -5,18 +5,13 @@
  */
 
 export const onRequest: PagesFunction = async (context) => {
-  // 1. CORS Preflight Handling
-  if (context.request.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        'Access-Control-Max-Age': '86400',
-      },
-    });
+  const url = new URL(context.request.url);
+  const origin = context.request.headers.get('origin');
+  if (url.pathname.startsWith('/api/') && origin && origin !== url.origin &&
+      !['GET', 'HEAD'].includes(context.request.method)) {
+    return new Response('Cross-origin requests are disabled', { status: 403 });
   }
+  if (context.request.method === 'OPTIONS') return new Response(null, {status: 204});
 
   // 2. Request payload guardrails (Reject body > 15MB)
   const contentLength = context.request.headers.get('content-length');
@@ -36,7 +31,7 @@ export const onRequest: PagesFunction = async (context) => {
 
   // 3. Process downstream API handler or static asset request
   const response = await context.next();
-  const url = new URL(context.request.url);
+
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
 
   // 4. Prevent SPA HTML fallback from masquerading as a missing CSS/JS chunk
@@ -65,6 +60,8 @@ export const onRequest: PagesFunction = async (context) => {
 
   // 6. Block search engines from indexing API routes
   if (url.pathname.startsWith('/api/')) {
+    headers.delete('Access-Control-Allow-Origin');
+    if (!url.pathname.startsWith('/api/storage/')) headers.set('Cache-Control', 'private, no-store');
     headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 

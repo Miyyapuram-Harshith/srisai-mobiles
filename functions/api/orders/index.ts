@@ -2,11 +2,11 @@
  * /api/orders
  * 
  * GET  - Returns all orders (or user orders if filtered).
- * POST - Creates a new order, safely migrates missing columns, and updates product inventory stock & sales.
+ * POST - Creates a new order, and updates product inventory stock & sales.
  */
 
 import { successResponse, errorResponse, handleCors } from '../../_shared/responses';
-import { parseJsonFields, buildUpsertQuery, generateId } from '../../_shared/db';
+import { parseJsonFields, buildInsertQuery } from '../../_shared/db';
 
 interface Env {
   DB: D1Database;
@@ -57,133 +57,85 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 };
 
-export const onRequestPost: PagesFunction<Env> = async (context) => {
+import { checkPincodeServiceability } from '../../../src/utils/pincodeService';
+
+export const onRequestPost: PagesFunction<Env> = async ({request, env}) => {
+  const invalid = () => errorResponse('Invalid order details.', 'INVALID_ORDER', 400);
+  const changed = () => errorResponse('Price or stock changed. Refresh your cart.', 'CART_CHANGED', 409);
+  const body = await request.json<any>().catch(() => null);
+  if (!body || !Array.isArray(body.products) || !body.products.length || body.products.length > 25 ||
+      typeof body.id !== 'string' || !/^SSM-ORD-[a-f0-9-]{36}$/.test(body.id) ||
+      !['cod', 'store_payment'].includes(body.payment_method) ||
+      !['home_delivery', 'store_pickup'].includes(body.delivery_type) ||
+      typeof body.address !== 'object' || !body.address ||
+      typeof body.customer_name !== 'string' || !body.customer_name.trim() ||
+      typeof body.phone !== 'string' || !body.phone.trim()) return invalid();
+
   try {
-    const body = await context.request.json() as any;
-    if (!body) {
-      return errorResponse('Missing request body', 'BAD_REQUEST', 400);
+    const quantities = new Map<string, number>();
+    for (const item of body.products) {
+      if (typeof item?.deviceId !== 'string' || !Number.isSafeInteger(item.quantity) || item.quantity < 1) return invalid();
+      const qty = (quantities.get(item.deviceId) || 0) + item.quantity;
+      if (qty > 100) return invalid();
+      quantities.set(item.deviceId, qty);
     }
-
-    // Inspect existing columns in D1 orders table
-    let existingCols = new Set<string>();
-    try {
-      const { results: cols } = await context.env.DB.prepare('PRAGMA table_info(orders)').all();
-      existingCols = new Set((cols || []).map((c: any) => c.name));
-    } catch (e) {
-      console.warn('Could not read PRAGMA table_info(orders):', e);
+    const guards: D1PreparedStatement[] = [];
+    // SQLite evaluates only the selected CASE branch. Invalid JSON aborts the batch on a stale snapshot.
+    const guardSnapshot = (predicate: string, ...args: (number|string)[]) => {
+      guards.push(env.DB.prepare(`SELECT CASE WHEN ${predicate} THEN 1 ELSE json('invalid cart') END`).bind(...args));
+    };
+    const updates: D1PreparedStatement[] = [];
+    let subtotal = 0;
+    let preorder = false;
+    for (const [id, qty] of quantities) {
+      const row = await env.DB.prepare(`SELECT 'products' AS kind, * FROM products WHERE id=?`).bind(id).first()
+        ?? await env.DB.prepare("SELECT 'accessories' AS kind, * FROM accessories WHERE id=?").bind(id).first();
+      if (!row) return changed();
+      const table = row.kind === 'products' ? 'products' : 'accessories';
+      const stock = Number(row.stock);
+      const reserve = table === 'products' && stock === 0 && body.is_preorder === 1;
+      if (!reserve && (row.status !== 'available' || stock < qty)) return changed();
+      preorder ||= reserve;
+      let price = Number(row.discount_price || row.price);
+      const sale = table === 'products' && !reserve && await env.DB.prepare(`
+        SELECT * FROM flash_sales WHERE product_id=? AND enabled=1
+        AND julianday(start_time)<=julianday('now') AND julianday(end_time)>julianday('now')
+        AND (stock_limit=0 OR sold_count<stock_limit) ORDER BY created_at DESC LIMIT 1`).bind(id).first();
+      if (sale && Number(sale.discount_percentage) > 0) {
+        if (sale.stock_limit && Number(sale.sold_count) + qty > Number(sale.stock_limit)) return changed();
+        price = Math.round(Number(row.price) * (1 - Number(sale.discount_percentage) / 100));
+        guardSnapshot("EXISTS(SELECT 1 FROM flash_sales WHERE id=? AND enabled=1 AND sold_count=? AND discount_percentage=? AND (stock_limit=0 OR sold_count+?<=stock_limit) AND julianday(end_time)>julianday('now'))",
+          String(sale.id), Number(sale.sold_count), Number(sale.discount_percentage), qty);
+        updates.push(env.DB.prepare('UPDATE flash_sales SET sold_count=sold_count+? WHERE id=?').bind(qty,sale.id));
+      }
+      if (!(price > 0) || body.products.some((line:any) => line.deviceId === id && line.price !== price)) return changed();
+      subtotal += price * qty;
+      guardSnapshot(`EXISTS(SELECT 1 FROM ${table} WHERE id=? AND stock=? AND price=? AND COALESCE(discount_price,0)=? AND status=?)`,
+        id, stock, Number(row.price), Number(row.discount_price || 0), String(row.status));
+      if (!reserve) updates.push(env.DB.prepare(`UPDATE ${table} SET stock=stock-?, sales=COALESCE(sales,0)+?,
+        status=CASE WHEN stock=? THEN 'out_of_stock' ELSE status END WHERE id=?`).bind(qty, qty, qty, id));
     }
-
-    // Dynamic schema migration: ensure all columns exist
-    const schemaColumns = [
-      { name: 'customer_email', type: 'TEXT' },
-      { name: 'subtotal', type: 'REAL' },
-      { name: 'discount', type: 'REAL DEFAULT 0' },
-      { name: 'gst_amount', type: 'REAL DEFAULT 0' },
-      { name: 'delivery_fee', type: 'REAL DEFAULT 0' },
-      { name: 'is_preorder', type: 'INTEGER DEFAULT 0' },
-      { name: 'estimated_delivery_date', type: 'TEXT' },
-      { name: 'actual_delivery_date', type: 'TEXT' },
-      { name: 'pickup_date', type: 'TEXT' },
-      { name: 'pickup_time', type: 'TEXT' },
-      { name: 'pickup_otp', type: 'TEXT' },
-      { name: 'collected_by', type: 'TEXT' },
-      { name: 'collection_time', type: 'TEXT' },
-      { name: 'delivery_partner', type: 'TEXT' },
-      { name: 'delivery_executive_name', type: 'TEXT' },
-      { name: 'delivery_executive_phone', type: 'TEXT' },
-      { name: 'tracking_number', type: 'TEXT' },
-      { name: 'transaction_id', type: 'TEXT' },
-      { name: 'payment_screenshot', type: 'TEXT' },
-      { name: 'refund_id', type: 'TEXT' },
-      { name: 'return_reason', type: 'TEXT' },
-      { name: 'return_approval_status', type: 'TEXT' },
-      { name: 'refund_amount', type: 'REAL' },
-      { name: 'refund_method', type: 'TEXT' },
-      { name: 'refund_date', type: 'TEXT' }
-    ];
-
-    if (existingCols.size > 0) {
-      for (const col of schemaColumns) {
-        if (!existingCols.has(col.name)) {
-          try {
-            await context.env.DB.prepare(`ALTER TABLE orders ADD COLUMN ${col.name} ${col.type}`).run();
-            existingCols.add(col.name);
-          } catch (e) {
-            console.warn(`Could not add column ${col.name}:`, e);
-          }
-        }
-      }
-    }
-
-    const items = Array.isArray(body) ? body : [body];
-    const created: any[] = [];
-
-    for (const item of items) {
-      if (!['cod', 'store_payment'].includes(item.payment_method)) {
-        return errorResponse('Use Cashfree checkout for online payments', 'INVALID_METHOD', 400);
-      }
-      const order = { ...item, payment_status: 'pending', transaction_id: null };
-      if (!order.id) {
-        order.id = generateId();
-      }
-
-      // Filter properties to only existing columns if known, preventing SQLite column errors
-      let sanitizedOrder = order;
-      if (existingCols.size > 0) {
-        sanitizedOrder = Object.fromEntries(
-          Object.entries(order).filter(([k]) => existingCols.has(k))
-        );
-        sanitizedOrder.id = order.id;
-      }
-
-      const { sql, values } = buildUpsertQuery('orders', sanitizedOrder);
-      await context.env.DB.prepare(sql).bind(...values).run();
-
-      // Decrement product & accessory stock levels and increment sales counts in D1
-      let orderProducts: any[] = [];
-      try {
-        if (Array.isArray(order.products)) {
-          orderProducts = order.products;
-        } else if (typeof order.products === 'string') {
-          orderProducts = JSON.parse(order.products || '[]');
-        }
-      } catch {
-        orderProducts = [];
-      }
-
-      for (const prod of orderProducts) {
-        const prodId = prod.deviceId || prod.id;
-        const qty = Number(prod.quantity) || 1;
-        if (!prodId) continue;
-
-        try {
-          // Attempt to update product stock & sales in products table
-          const resProduct = await context.env.DB.prepare(
-            'UPDATE products SET stock_count = MAX(0, stock_count - ?), sales = sales + ? WHERE id = ?'
-          ).bind(qty, qty, prodId).run();
-
-          // If no product row was modified, attempt in accessories table
-          if (resProduct.meta?.changes === 0) {
-            await context.env.DB.prepare(
-              'UPDATE accessories SET stock_count = MAX(0, stock_count - ?), sales = sales + ? WHERE id = ?'
-            ).bind(qty, qty, prodId).run();
-          }
-
-          // If flash sale exists for that product, update sold count
-          await context.env.DB.prepare(
-            'UPDATE flash_sales SET sold_count = sold_count + ? WHERE device_id = ?'
-          ).bind(qty, prodId).run();
-        } catch (stockErr) {
-          console.warn(`Failed to update stock for product ${prodId}:`, stockErr);
-        }
-      }
-
-      created.push(order);
-    }
-
-    return successResponse(Array.isArray(body) ? created : created[0], 201);
-  } catch (err: any) {
-    console.error('POST /api/orders error:', err);
-    return errorResponse(err.message || 'Failed to create order', 'DB_ERROR', 500);
+    const discount = Math.round(subtotal * (body.coupon === 'SAI10' ? .1 : body.coupon === 'NEW5' ? .05 : 0));
+    const delivery = checkPincodeServiceability(String(body.address.pincode), subtotal-discount);
+    if (body.delivery_type === 'home_delivery' && !delivery.serviceable) return invalid();
+    const fee = body.delivery_type === 'store_pickup' || body.coupon === 'FREESHIP' ? 0 : delivery.deliveryCharge;
+    const total = subtotal - discount + fee;
+    if (body.total !== total || !Number.isFinite(total)) return changed();
+    const order = {
+      id: body.id, customer_name: body.customer_name, phone: body.phone, customer_email: body.customer_email,
+      address: body.address, products: body.products, subtotal, discount, delivery_fee: fee,
+      gst_amount: Math.round((subtotal-discount)*18/118), total, status: 'pending',
+      payment_method: body.payment_method, payment_status: 'pending', delivery_type: body.delivery_type,
+      estimated_delivery_date: body.estimated_delivery_date, is_preorder: preorder,
+      pickup_date: body.pickup_date, pickup_time: body.pickup_time, pickup_otp: body.pickup_otp,
+      created_at: new Date().toISOString(), timeline: body.timeline
+    };
+    const insert = buildInsertQuery('orders', order);
+    await env.DB.batch([...guards, env.DB.prepare(insert.sql).bind(...insert.values), ...updates]);
+    return successResponse(order, 201);
+  } catch (err) {
+    if (/malformed JSON/i.test(String(err))) return changed();
+    if (/UNIQUE constraint failed: orders.id/i.test(String(err))) return errorResponse('Order already received. Check My Orders.', 'DUPLICATE', 409);
+    return errorResponse('Could not confirm order.', 'DB_ERROR', 500);
   }
 };
