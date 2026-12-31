@@ -35,8 +35,15 @@ async function check(browser, width, height) {
   await page.goto('https://store.test/');
   await page.locator('.sticky-nav').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (width <= 1024) await page.locator('.mobile-header-menu-btn').click();
+  const nav = page.locator('.store-nav:visible');
+  await nav.waitFor();
+  assert.equal(await nav.locator('.store-section > button').count(), 7);
+  await nav.getByRole('button', { name: 'Mobiles Store' }).click();
+  await nav.getByRole('link', { name: 'Apple', exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await nav.locator('.store-links').waitFor({ state: 'hidden' });
   if (width <= 1024) {
-    await page.locator('.mobile-header-menu-btn').click();
     const drawer = page.locator('.mobile-drawer-content');
     await drawer.waitFor();
     assert.equal(await drawer.evaluate(el => el.offsetHeight), height);

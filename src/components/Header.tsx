@@ -1,3 +1,4 @@
+import { StoreNav } from './StoreNav';
 import { createPortal } from 'react-dom';
 import React from 'react';
 import { useApp } from '../context/AppContext';
@@ -677,7 +678,13 @@ export const Header: React.FC<HeaderProps> = ({
       {/* ========================================================================= */}
       {isMobileMenuOpen && createPortal(
         <dialog ref={menu} aria-label="Store navigation"
-          onCancel={() => setIsMobileMenuOpen(false)}
+          onCancel={event => {
+            const expanded = event.currentTarget.querySelector<HTMLButtonElement>('.store-nav button[aria-expanded="true"]');
+            if (!expanded) return setIsMobileMenuOpen(false);
+            event.preventDefault();
+            expanded.click();
+            expanded.focus();
+          }}
           className="mobile-drawer-overlay animate-fade" 
           style={{ zIndex: 1000 }} 
           onClick={() => setIsMobileMenuOpen(false)}
@@ -731,36 +738,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </button>
 
-              {/* Wishlist */}
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); navigateTo('wishlist'); }}
-                className="mobile-menu-item"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '12px', width: '100%',
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: 'var(--text-main)', fontSize: '14px', cursor: 'pointer', textAlign: 'left'
-                }}
-              >
-                <Heart size={18} fill={wishlist.length > 0 ? 'var(--error)' : 'none'} style={{ color: wishlist.length > 0 ? 'var(--error)' : 'var(--text-main)' }} />
-                <span>Wishlist ({wishlist.length})</span>
-              </button>
-
-              {/* Compare */}
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); onOpenCompare(); }}
-                className="mobile-menu-item"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '12px', width: '100%',
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 'var(--primary)' : 'var(--text-main)',
-                  fontWeight: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 700 : 500,
-                  fontSize: '14px', cursor: 'pointer', textAlign: 'left'
-                }}
-              >
-                <GitCompare size={18} style={{ color: 'var(--accent)' }} />
-                <span>Compare Smartphones ({comparisonList.length})</span>
-              </button>
-
               {/* Theme Toggle */}
               <button 
                 onClick={toggleTheme}
@@ -777,61 +754,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '12px 0' }} />
 
-              {/* Store Sections */}
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); navigateTo('home'); }}
-                className="mobile-menu-item"
-                style={{
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: currentRoute === 'home' ? 'var(--primary)' : 'var(--text-main)', 
-                  fontWeight: currentRoute === 'home' ? 700 : 500,
-                  fontSize: '14px', cursor: 'pointer', textAlign: 'left', width: '100%'
-                }}
-              >
-                Mobiles Store
-              </button>
-
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); navigateTo('accessories'); }}
-                className="mobile-menu-item"
-                style={{
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: currentRoute === 'accessories' ? 'var(--primary)' : 'var(--text-main)', 
-                  fontWeight: currentRoute === 'accessories' ? 700 : 500,
-                  fontSize: '14px', cursor: 'pointer', textAlign: 'left', width: '100%'
-                }}
-              >
-                Accessories Store
-              </button>
-
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); navigateTo('contact'); }}
-                className="mobile-menu-item"
-                style={{
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: currentRoute === 'contact' ? 'var(--primary)' : 'var(--text-main)', 
-                  fontWeight: currentRoute === 'contact' ? 700 : 500,
-                  fontSize: '14px', cursor: 'pointer', textAlign: 'left', width: '100%'
-                }}
-              >
-                Contact Us
-              </button>
-
-              <button 
-                onClick={() => { setIsMobileMenuOpen(false); navigateTo('orders'); }}
-                className="mobile-menu-item"
-                style={{
-                  padding: '12px', borderRadius: '8px', border: 'none', background: 'none',
-                  color: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 'var(--primary)' : 'var(--text-main)', 
-                  fontWeight: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 700 : 500,
-                  fontSize: '14px', cursor: 'pointer', textAlign: 'left', width: '100%',
-                  display: 'flex', alignItems: 'center', gap: '8px'
-                }}
-              >
-                <Package size={16} />
-                <span>My Orders & Live Tracking</span>
-              </button>
-
+              <StoreNav closeDrawer={() => setIsMobileMenuOpen(false)} />
             </div>
 
             {/* Drawer Footer User Profile */}
@@ -894,32 +817,7 @@ export const Header: React.FC<HeaderProps> = ({
         </dialog>, document.body
       )}
 
-      {/* Sub-Header Navigation Row */}
-      <div style={{
-        backgroundColor: 'var(--bg-subtle)',
-        borderTop: '1px solid var(--border-color)',
-        padding: '8px 0',
-        fontSize: '12px',
-        marginTop: '10px',
-        overflowX: 'auto',
-        WebkitOverflowScrolling: 'touch',
-        scrollbarWidth: 'none'
-      }} className="sub-header-nav">
-        <div className="container" style={{ display: 'flex', gap: '20px', alignItems: 'center', whiteSpace: 'nowrap', overflowX: 'auto' }}>
-          <button onClick={() => navigateTo('home')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'home' ? 700 : 500, color: currentRoute === 'home' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Mobiles Store</button>
-          <button onClick={() => navigateTo('accessories')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'accessories' ? 700 : 500, color: currentRoute === 'accessories' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Accessories Store</button>
-          <button onClick={() => navigateTo('compare')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 700 : 500, color: (currentRoute === 'compare' || currentRoute.startsWith('compare?')) ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <span>Compare Devices</span>
-            {comparisonList.length > 0 && (
-              <span style={{ backgroundColor: 'var(--accent)', color: '#fff', fontSize: '10px', fontWeight: 800, borderRadius: '10px', padding: '1px 6px' }}>{comparisonList.length}</span>
-            )}
-          </button>
-          <button onClick={() => { navigateTo('home'); window.location.hash = '#filter?offers=exchange'; }} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: 500, color: 'var(--text-muted)', fontSize: '12px' }}>Exchange Offers</button>
-          <button onClick={() => navigateTo('wishlist')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'wishlist' ? 700 : 500, color: currentRoute === 'wishlist' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Wishlist</button>
-          <button onClick={() => navigateTo('orders')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 700 : 500, color: (currentRoute === 'orders' || currentRoute === 'my-orders') ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>My Orders & Tracking</button>
-          <button onClick={() => navigateTo('contact')} style={{ border: 'none', background: 'none', cursor: 'pointer', fontWeight: currentRoute === 'contact' ? 700 : 500, color: currentRoute === 'contact' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '12px' }}>Contact Us</button>
-        </div>
-      </div>
+      <StoreNav />
     </header>
   );
 };

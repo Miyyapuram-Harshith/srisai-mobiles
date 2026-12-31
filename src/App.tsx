@@ -141,33 +141,43 @@ export const App: React.FC = () => {
   const toggleDeviceType = (t: string) => setSelectedDeviceTypes(prev => prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]);
   const toggleGrade = (g: string) => setSelectedGrades(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
 
+  const latestAccessories = React.useRef(accessories);
+  latestAccessories.current = accessories;
+
   // Handle URL hash flags on mount
   useEffect(() => {
     const handleUrlParams = () => {
       const hash = window.location.hash;
-      if (hash.startsWith('#filter')) {
-        const query = hash.split('?')[1];
-        if (query) {
-          const params = new URLSearchParams(query);
-          const brandParam = params.get('brand');
-          const offerParam = params.get('offers');
-
-          if (brandParam) setSelectedBrands([brandParam]);
-          if (offerParam) setSelectedOffers([offerParam]);
-        }
+      const params = new URLSearchParams(hash.split('?')[1]);
+      const brand = params.get('brand');
+      const type = params.get('type');
+      const offer = params.get('offers');
+      const category = params.get('category');
+      if (hash.startsWith('#filter?')) {
+        handleResetFilters();
+        if (brand) setSelectedBrands([brand]);
+        if (type) setSelectedDeviceTypes([type]);
+        if (offer) setSelectedOffers([offer.toLowerCase() === 'exchange' ? 'Exchange' : offer]);
+      }
+      if (hash.startsWith('#accessories?') && !params.has('id')) {
+        setSearchFilter('');
+        setSelectedAccCategories(category ? [category] : []);
+        setSelectedAccBrands(brand ? [brand] : []);
+        setSelectedAccPriceRanges([]);
+        setSelectedAccAvailabilities([]);
       }
 
       // Auto-open accessory details modal by query ID
       if (hash.includes('accessories?id=')) {
         const params = new URLSearchParams(hash.split('?')[1] || '');
         const id = params.get('id');
-        const accessory = accessories?.find(a => a.id === id);
+        const accessory = latestAccessories.current.find(a => a.id === id);
         if (accessory) {
           setSelectedAccessoryForDetail(accessory);
         }
       } else if (hash.startsWith('#accessories/')) {
         const id = hash.split('/')[1];
-        const accessory = accessories?.find(a => a.id === id);
+        const accessory = latestAccessories.current.find(a => a.id === id);
         if (accessory) {
           setSelectedAccessoryForDetail(accessory);
         }
@@ -177,6 +187,14 @@ export const App: React.FC = () => {
     window.addEventListener('hashchange', handleUrlParams);
     return () => window.removeEventListener('hashchange', handleUrlParams);
   }, []);
+
+  useEffect(() => {
+    if (!currentRoute.startsWith('filter?')) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector('.quick-filter-strip')?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentRoute]);
 
   // Follow the visible screen when the software keyboard resizes or pans it.
   useEffect(() => {
@@ -569,7 +587,7 @@ export const App: React.FC = () => {
         document.title = `Contact Us | ${storeSettings.storeName}`;
       } else if (currentRoute === 'wishlist') {
         document.title = `Your Wishlist | ${storeSettings.storeName}`;
-      } else if (currentRoute === 'orders' || currentRoute === 'my-orders') {
+      } else if (currentRoute === 'orders' || currentRoute === 'orders?track=1' || currentRoute === 'my-orders') {
         document.title = `My Orders & Live Tracking | ${storeSettings.storeName}`;
       } else if (currentRoute === 'cart') {
         document.title = `Shopping Cart | ${storeSettings.storeName}`;
@@ -1460,8 +1478,8 @@ export const App: React.FC = () => {
       return <ComparePage />;
     }
 
-    if (currentRoute === 'orders' || currentRoute === 'my-orders') {
-      return <CustomerOrdersPage />;
+    if (currentRoute === 'orders' || currentRoute === 'orders?track=1' || currentRoute === 'my-orders') {
+      return <CustomerOrdersPage key={currentRoute} />;
     }
 
     return (

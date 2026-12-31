@@ -93,7 +93,7 @@ const getStatusBadge = (status: OrderStatus) => {
 };
 
 export const CustomerOrdersPage: React.FC = () => {
-  const { currentUser, orders: contextOrders, storeSettings, navigateTo } = useApp();
+  const { currentRoute, currentUser, orders: contextOrders, storeSettings, navigateTo } = useApp();
   const [customerOrders, setCustomerOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -184,7 +184,7 @@ export const CustomerOrdersPage: React.FC = () => {
       if (!selectedOrderId || !relevantOrders.some(o => o.id === selectedOrderId)) {
         setSelectedOrderId(relevantOrders[0].id);
       }
-      setActiveTab('my_orders');
+      setActiveTab(currentRoute === 'orders?track=1' ? 'track_search' : 'my_orders');
     } else {
       setActiveTab('track_search');
     }
