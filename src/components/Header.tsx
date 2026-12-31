@@ -25,6 +25,26 @@ const Instagram: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ s
   </svg>
 );
 
+function StoreBrand() {
+  const { navigateTo } = useApp();
+  return (
+    <a href="#home" className="store-brand" aria-label="Sri Sai Mobiles home"
+      onClick={event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        navigateTo('home');
+      }}>
+      <span className="store-mark" aria-hidden="true">
+        <img src="/logo.jpg" alt="" width="320" height="320" />
+      </span>
+      <span className="store-wordmark">
+        <strong>Sri Sai <b>Mobiles</b></strong>
+        <small>Jagtial</small>
+      </span>
+    </a>
+  );
+}
+
 interface HeaderProps {
   onOpenCart: () => void;
   onOpenLogin: () => void;
@@ -76,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
       top: 0,
       zIndex: 50,
       borderBottom: '1px solid var(--border-color)',
-      padding: '12px 0'
+      padding: '8px 0 0'
     }}>
       {/* DESKTOP HEADER ROW */}
       <div className="container desktop-header-row" style={{
@@ -86,53 +106,7 @@ export const Header: React.FC<HeaderProps> = ({
         gap: '16px'
       }}>
         
-        {/* Brand Logo */}
-        <div 
-          onClick={() => navigateTo('home')} 
-          style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            gap: '10px', 
-            cursor: 'pointer' 
-          }}
-        >
-          <img 
-            src="/logo.jpg" 
-            alt="Sri Sai Mobiles" 
-            style={{ 
-              height: '42px', 
-              width: '42px', 
-              borderRadius: '50%',
-              border: '2px solid var(--primary)',
-              objectFit: 'cover'
-            }} 
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" fill="%233b82f6"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="white" font-size="20" font-family="Outfit">S</text></svg>';
-            }}
-          />
-          <div className="logo-text" style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ 
-              fontFamily: 'var(--font-display)', 
-              fontWeight: 800, 
-              fontSize: '18px', 
-              letterSpacing: '-0.03em',
-              lineHeight: 1.1,
-              background: 'linear-gradient(90deg, var(--primary), var(--accent))',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}>
-              SRI SAI MOBILES
-            </span>
-            <span style={{ 
-              fontSize: '10px', 
-              letterSpacing: '0.15em', 
-              color: 'var(--text-muted)',
-              fontWeight: 700
-            }}>
-              JAGITIAL
-            </span>
-          </div>
-        </div>
+        <StoreBrand />
 
         {/* Address Selector (Desktop) */}
         <div 
@@ -496,39 +470,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Menu size={22} />
             </button>
             
-            {/* Brand Logo & Name */}
-            <div 
-              onClick={() => navigateTo('home')} 
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '8px', 
-                cursor: 'pointer' 
-              }}
-            >
-              <img 
-                src="/logo.jpg" 
-                alt="Sri Sai Mobiles" 
-                style={{ 
-                  height: '32px', 
-                  width: '32px', 
-                  borderRadius: '50%',
-                  border: '1.5px solid var(--primary)',
-                  objectFit: 'cover'
-                }} 
-              />
-              <span style={{ 
-                fontFamily: 'var(--font-display)', 
-                fontWeight: 800, 
-                fontSize: '16px', 
-                letterSpacing: '-0.02em',
-                background: 'linear-gradient(90deg, var(--primary), var(--accent))',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}>
-                SRI SAI MOBILES
-              </span>
-            </div>
+            <StoreBrand />
           </div>
 
           {/* Right Mobile Utility Group: Admin (when signed in) + Compare + Theme + Cart */}

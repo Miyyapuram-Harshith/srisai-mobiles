@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "pages:dev": "wrangler pages dev dist --live-reload",
     "pages:build": "npm run build",
+    "release:check": "node scripts/check-release.mjs",
     "deploy": "wrangler deploy --yes",
     "db:migrate:local": "wrangler d1 migrations apply srisai_db_dev --local",
     "db:migrate:remote": "wrangler d1 migrations apply srisai_db_dev --remote",

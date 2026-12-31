@@ -1,3 +1,4 @@
+import { sandboxEnabled } from '../../_shared/payment-config';
 import { checkPincodeServiceability } from '../../../src/utils/pincodeService';
 import { errorResponse, successResponse } from '../../_shared/responses';
 
@@ -23,8 +24,7 @@ async function signed(request: Request, raw: string, secret: string) {
 }
 
 export const onRequestPost: PagesFunction<Env> = async ({env, request, params}) => {
-  if (env.CASHFREE_MODE !== 'sandbox' || env.CASHFREE_TEST_ENABLED !== 'true' ||
-      !env.CASHFREE_APP_ID || !env.CASHFREE_SECRET_KEY) {
+  if (!sandboxEnabled(env)) {
     return errorResponse('Cashfree sandbox is disabled. Choose an offline method.', 'DISABLED', 503);
   }
   const action = params.action;

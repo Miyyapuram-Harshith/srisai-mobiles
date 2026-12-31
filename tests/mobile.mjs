@@ -35,6 +35,10 @@ async function check(browser, width, height) {
   await page.goto('https://store.test/');
   await page.locator('.sticky-nav').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const logo = page.locator('.store-brand:visible');
+  await logo.locator('img').evaluate(image => image.decode());
+  assert.ok(await logo.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  assert.ok(await logo.locator('.store-mark').evaluate(el => el.offsetWidth >= 44));
   if (width <= 1024) await page.locator('.mobile-header-menu-btn').click();
   const nav = page.locator('.store-nav:visible');
   await nav.waitFor();

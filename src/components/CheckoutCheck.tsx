@@ -21,7 +21,7 @@ function loadWidget() {
   return script;
 }
 
-export function CheckoutCheck({onToken}:{onToken:(token:string|null)=>void}) {
+export function CheckoutCheck({onToken, onSandbox}:{onSandbox:(enabled:boolean)=>void; onToken:(token:string|null)=>void}) {
   const node = useRef<HTMLDivElement>(null);
   const [failed,setFailed] = useState(false);
   const [attempt,retry] = useState(0);
@@ -29,12 +29,13 @@ export function CheckoutCheck({onToken}:{onToken:(token:string|null)=>void}) {
     let disposed = false;
     let remove: (()=>void) | undefined;
     const fail = () => {
-      if (!disposed) { onToken(null); setFailed(true); }
+      if (!disposed) { onToken(null); onSandbox(false); setFailed(true); }
     };
     onToken(null);
-    api.get<{siteKey:string|null}>('/api/checkout-config',{signal:timeoutSignal(8000)})
-      .then(async ({siteKey}) => {
+    api.get<{siteKey:string|null; sandboxEnabled:boolean}>('/api/checkout-config',{signal:timeoutSignal(8000)})
+      .then(async ({siteKey, sandboxEnabled}) => {
         if (disposed) return;
+        onSandbox(sandboxEnabled === true);
         if (siteKey === null) return onToken('');
         const widget = await loadWidget();
         if (disposed || !node.current) return;
@@ -47,7 +48,7 @@ export function CheckoutCheck({onToken}:{onToken:(token:string|null)=>void}) {
         remove = () => widget.remove(id);
       }).catch(fail);
     return () => { disposed = true; remove?.(); };
-  },[onToken,attempt]);
+  },[onToken,onSandbox,attempt]);
   return failed ? <button type="button" onClick={()=>{setFailed(false);retry(n=>n+1);}}>Retry checkout verification</button>
     : <div ref={node} />;
 }

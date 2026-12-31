@@ -19,3 +19,15 @@ assert.equal((await audit.onRequestDelete()).status,405);
 const media=await load('functions/api/storage/[[key]].ts');
 assert.equal((await media.onRequestGet({env:{STORAGE:{}},params:{key:['private','file.jpg']}})).status,400);
 console.log('Rate limiting, checkout verification, audit and media checks passed');
+
+const config = await load('functions/api/checkout-config.ts');
+const sandbox = { CASHFREE_MODE:'sandbox', CASHFREE_TEST_ENABLED:'true',
+  CASHFREE_APP_ID:'test-id', CASHFREE_SECRET_KEY:'test-secret' };
+for (const [settings, enabled] of [
+  [{}, false], [sandbox, true], [{...sandbox,CASHFREE_SECRET_KEY:''},false],
+  [{...sandbox,CASHFREE_MODE:'production'},false], [{...sandbox,CASHFREE_TEST_ENABLED:'false'},false]
+]) {
+  const result = await config.onRequestGet({env:settings}).json();
+  assert.deepEqual(result.data,{siteKey:null,sandboxEnabled:enabled});
+}
+console.log('Checkout method visibility checks passed');

@@ -23,6 +23,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const [coupon, setCoupon] = useState('');
   const [verification, setVerification] = useState<string|null>(null);
+  const [sandboxEnabled, setSandboxEnabled] = useState(false);
   const [challenge, resetChallenge] = useState(0);
   const [paying, setPaying] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [deliveryType, setDeliveryType] = useState<'home_delivery' | 'store_pickup'>('home_delivery');
   const [paymentMethod, setPaymentMethod] = useState<Order['paymentMethod']>('cod');
+  const sandboxMethods = sandboxEnabled ? [{ name: 'Cashfree (test only)', key: 'upi' }] : [];
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('10:00 AM - 1:00 PM');
   
@@ -233,7 +235,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const online = paymentMethod !== 'cod' && paymentMethod !== 'store_payment';
   const handlePlaceOrder = async () => {
-    if (paying || verification === null) return;
+    if (paying || verification === null || (online && !sandboxEnabled)) return;
     if (!currentUser) {
       onOpenLogin();
       return;
@@ -316,6 +318,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       onOpenLogin();
       return;
     }
+    setVerification(null);
+    setSandboxEnabled(false);
+    setPaymentMethod(deliveryType === 'store_pickup' ? 'store_payment' : 'cod');
     setIsCheckingOut(true);
   };
 
@@ -726,7 +731,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="checkout-payment-grid">
                       {[
                         { name: 'Cash On Delivery', key: 'cod' },
-                        { name: 'Cashfree (test only)', key: 'upi' }
+                        ...sandboxMethods
                       ].map(p => (
                         <label 
                           key={p.key} 
@@ -777,7 +782,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <div className="checkout-payment-grid">
                       {[
                         { name: 'Pay at Store Counter', key: 'store_payment' },
-                        { name: 'Cashfree (test only)', key: 'upi' }
+                        ...sandboxMethods
                       ].map(p => (
                         <label 
                           key={p.key} 
@@ -891,7 +896,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
-            {isCheckingOut && <CheckoutCheck key={challenge} onToken={setVerification} />}
+            {isCheckingOut && <CheckoutCheck key={challenge} onToken={setVerification} onSandbox={setSandboxEnabled} />}
             {/* Checkout Action Button */}
             {!isCheckingOut ? (
               <button
@@ -908,7 +913,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               <button
                 onClick={handlePlaceOrder}
-                disabled={paying || verification === null}
+                disabled={paying || verification === null || (online && !sandboxEnabled)}
                 className="premium-btn btn-primary"
                 style={{
                   width: '100%', padding: '12px', borderRadius: '12px', fontSize: '14px',

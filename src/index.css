@@ -7172,7 +7172,7 @@ dialog .mobile-drawer-content {
 .mobile-header-top-row img { flex-shrink: 0; }
 @media (max-width: 420px) {
   .mobile-header-top-row > div { gap: 2px !important; }
-  .mobile-header-top-row > div:first-child span { font-size: 14px !important; line-height: 1.1; }
+
   .product-actions { padding-inline: 10px !important; }
   .product-actions button { padding-inline: 6px !important; gap: 4px; }
 }
