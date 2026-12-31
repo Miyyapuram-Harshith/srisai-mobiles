@@ -210,10 +210,32 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
     return 'C Grade (Heavy Usage)';
   };
 
-  const getWarrantyExpiryString = (dateString?: string) => {
-    if (!dateString) return 'No Warranty';
-    return new Date(dateString).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  const warrantyLabel = () => {
+    const status = device.currentWarrantyStatus;
+    if (status === 'expired') return 'Warranty Expired';
+    if (status === 'no_warranty') return 'No warranty';
+    if (!status) return 'Check with store';
+    const type = status === 'under_brand' ? 'Brand warranty' : 'Extended warranty';
+    const expiry = new Date(device.warrantyExpiryDate || '');
+    if (Number.isNaN(expiry.getTime())) return type + ' (expiry date not listed)';
+    return type + ' · ' + expiry.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   };
+
+  // Catalog imports may store specs in individual columns or in the specs object.
+  const specs = Object.fromEntries(
+    Object.entries(device.specifications).filter(([, value]) => String(value ?? '').trim())
+  );
+  for (const key of ['ram', 'storage', 'processor', 'display', 'battery', 'charging', 'weight'] as const) {
+    if (device[key]?.trim()) specs[key] = device[key];
+  }
+  if (device.cameras?.trim()) specs.camera = device.cameras;
+  if (/^\d+$/.test(specs.ram)) specs.ram += 'GB';
+  const overview = [
+    specs.ram && `${specs.ram} RAM`,
+    specs.storage && `${specs.storage} Storage`,
+    specs.processor,
+    device.variant && device.variant.trim().toLowerCase() !== String(specs.storage).trim().toLowerCase() && device.variant,
+  ].filter(Boolean).join(' • ');
 
   // Related & Similar Lists
   const relatedProducts = devices.filter(d => d.brand === device.brand && d.id !== device.id).slice(0, 4);
@@ -592,9 +614,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
           <h1 style={{ fontSize: 'clamp(22px, 5vw, 28px)', fontWeight: 800, margin: '0 0 8px 0', lineHeight: 1.15, wordBreak: 'break-word' }}>
             {device.modelName}
           </h1>
-          <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px', wordBreak: 'break-word' }}>
-            Specification: {device.ram} RAM • {device.storage} Storage ({device.variant})
-          </p>
+          {overview && (
+            <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '16px', overflowWrap: 'anywhere' }}>
+              {overview}
+            </p>
+          )}
 
           {/* Pricing Info */}
           <div style={{ 
@@ -1024,18 +1048,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%', maxWidth: '100%' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '16px', fontSize: '13px', borderBottom: '1px solid var(--border-color)', paddingBottom: '16px', width: '100%', maxWidth: '100%' }}>
               <div>Condition Grade: <strong>{getGradeText(device.deviceConditionGrade)}</strong></div>
-              <div>Battery Health: <strong>{device.batteryHealth}%</strong></div>
+              <div>Battery Health: <strong>{device.batteryHealth == null ? 'Not listed' : `${device.batteryHealth}%`}</strong></div>
               <div>Ownership: <strong style={{ textTransform: 'capitalize' }}>{device.ownershipDetails?.replace(/_/g, ' ')}</strong></div>
               <div>Usage Duration: <strong>{device.usedDuration}</strong></div>
               {device.originalPurchaseDate && <div>Original Purchase: <strong>{new Date(device.originalPurchaseDate).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</strong></div>}
-              <div>Warranty Status: <strong>
-                {device.currentWarrantyStatus === 'under_brand' && device.warrantyExpiryDate
-                  ? `Active till ${getWarrantyExpiryString(device.warrantyExpiryDate)}`
-                  : device.currentWarrantyStatus === 'under_extended' && device.warrantyExpiryDate
-                  ? `Extended Warranty till ${getWarrantyExpiryString(device.warrantyExpiryDate)}`
-                  : 'Warranty Expired'
-                }
-              </strong></div>
+              <div>Warranty Status: <strong>{warrantyLabel()}</strong></div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '20px', width: '100%', maxWidth: '100%' }}>
@@ -1170,7 +1187,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
         <div style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', WebkitOverflowScrolling: 'touch' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left', tableLayout: 'auto' }}>
             <tbody>
-              {Object.entries(device.specifications).map(([key, value]) => (
+              {Object.entries(specs).map(([key, value]) => (
                 <tr key={key} style={{ borderBottom: '1px solid var(--border-color)' }}>
                   <td style={{ 
                     padding: '12px 10px', 
@@ -1181,7 +1198,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                     wordBreak: 'break-word',
                     textTransform: 'capitalize' 
                   }}>
-                    {key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'ram' ? 'RAM' : key.replace(/([A-Z])/g, ' $1')}
                   </td>
                   <td style={{ padding: '12px 10px', color: 'var(--text-main)', wordBreak: 'break-word' }}>
                     {value}

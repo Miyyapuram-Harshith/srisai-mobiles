@@ -26,9 +26,10 @@ const Instagram: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ s
 
 interface ProductCardProps {
   device: Device;
+  compact?: boolean;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ device, compact = false }) => {
   const {
     wishlist, toggleWishlist, comparisonList, addToCompare,
     removeFromCompare, addToCart, navigateTo, whatsAppSettings, trackWhatsAppClick, showToast
@@ -100,66 +101,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
   };
 
   const typeBadge = getTypeBadge();
-
-  // Helper: Format Condition Grade
-  const getGradeText = (grade?: string) => {
-    if (!grade) return '';
-    if (grade === 'A_plus') return 'A+ Grade (Like New)';
-    if (grade === 'A') return 'A Grade (Excellent)';
-    if (grade === 'B_plus') return 'B+ Grade (Good)';
-    if (grade === 'B') return 'B Grade (Average)';
-    return 'C Grade (Heavy Usage)';
-  };
-
-  // Helper: Format Warranty Expiration
-  const getWarrantyExpiryString = (dateString?: string) => {
-    if (!dateString) return 'No Warranty';
-    const d = new Date(dateString);
-    return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-  };
-
-  const purchaseYear = device.originalPurchaseDate
-    ? new Date(device.originalPurchaseDate).getFullYear()
-    : null;
-
-  // Extract and sanitize specs — ensures NO empty icons or orphaned "mAh" units render
-  const cleanRam = device.ram && device.ram.trim() ? device.ram.trim() : '';
-  const cleanStorage = device.storage && device.storage.trim() ? device.storage.trim() : '';
-
-  // Processor: skip if empty, '0', '-', 'N/A', or less than 2 chars
-  const rawProcessor = device.processor ? device.processor.trim() : '';
-  const cleanProcessor = rawProcessor && rawProcessor !== '0' && rawProcessor !== '-' && rawProcessor !== 'N/A' && rawProcessor.length > 1
-    ? rawProcessor.split(' ')[0]
-    : '';
-
-  // Display: skip if empty, '-', 'N/A', or no digit (needs an actual size number)
-  const rawDisplay = device.display ? device.display.trim() : '';
-  const cleanDisplay = rawDisplay && rawDisplay !== '-' && rawDisplay !== 'N/A' && /\d/.test(rawDisplay)
-    ? rawDisplay.split(',')[0]
-    : '';
-
-  let cleanBattery = '';
-  if (device.battery && device.battery.trim()) {
-    const bMatch = device.battery.match(/\d+/);
-    if (bMatch && parseInt(bMatch[0], 10) >= 500) {
-      cleanBattery = `${bMatch[0]} mAh`;
-    }
-  }
-
-  // Cameras: skip if empty, '0', '-', 'N/A', or no digit
-  const rawCameras = device.cameras ? device.cameras.trim() : '';
-  const cleanCameras = rawCameras && rawCameras !== '0' && rawCameras !== '-' && rawCameras !== 'N/A' && /\d/.test(rawCameras)
-    ? rawCameras.split(' ')[0]
-    : '';
-
-  const validSpecs = [
-    cleanRam ? { icon: Layers, text: `${cleanRam} RAM` } : null,
-    cleanStorage ? { icon: Database, text: `${cleanStorage} ROM` } : null,
-    cleanBattery ? { icon: Battery, text: cleanBattery } : null,
-    cleanProcessor ? { icon: Cpu, text: cleanProcessor } : null,
-    cleanDisplay ? { icon: Smartphone, text: cleanDisplay } : null,
-    cleanCameras ? { icon: Camera, text: cleanCameras } : null,
-  ].filter(Boolean) as { icon: React.FC<{ size?: number }>; text: string }[];
 
   return (
     <div
@@ -267,13 +208,172 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
         </div>
 
         <h3 className="product-card-title">
-          {device.modelName}
+          {compact ? (
+            <a className="home-product-link" href={`#product/${device.id}`} onClick={event => {
+              event.stopPropagation();
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigateTo(`product/${device.id}`);
+            }}>
+              {device.modelName}
+            </a>
+          ) : device.modelName}
         </h3>
-        <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>
-          Variant: {device.variant}
-        </p>
+        {!compact && (
+          <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+            Variant: {device.variant}
+          </p>
+        )}
       </div>
 
+      {!compact && <CardDetails device={device} />}
+
+      {/* Pricing and EMI */}
+      <div className="product-card-pricing" style={{ margin: 'auto 0 10px 0' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
+          <span className="product-card-price">
+            ₹{device.offerPrice.toLocaleString('en-IN')}
+          </span>
+          {device.price > device.offerPrice && (
+            <span className="product-card-original-price">
+              ₹{device.price.toLocaleString('en-IN')}
+            </span>
+          )}
+        </div>
+        <div className="product-card-emi">
+          EMI from ₹{emiPrice.toLocaleString('en-IN')}/mo*
+        </div>
+      </div>
+
+      {/* Stock Status & Compare */}
+      <div className="product-card-meta-row">
+        {/* Stock Badge */}
+        {device.stockCount === 0 ? (
+          <span className="badge badge-out">Out of stock</span>
+        ) : device.stockCount <= 2 ? (
+          <span className="badge badge-low-stock">Only {device.stockCount} left</span>
+        ) : (
+          <span className="badge badge-stock">In stock</span>
+        )}
+
+        {/* Compare Checkbox */}
+        <label
+          onClick={(e) => e.stopPropagation()}
+          className="product-card-compare"
+        >
+          <input
+            type="checkbox"
+            checked={isCompared}
+            onChange={handleCompareChange}
+            style={{
+              cursor: 'pointer',
+              width: '13px',
+              height: '13px',
+              accentColor: 'var(--primary)'
+            }}
+          />
+          <GitCompare size={11} />
+          <span>Compare</span>
+        </label>
+      </div>
+
+      {/* Action Buttons */}
+      <div className="product-card-actions">
+        <button
+          onClick={handleAddToCart}
+          className="premium-btn btn-secondary btn-icon-action"
+          disabled={device.stockCount === 0}
+          aria-label={`Add ${device.brand} ${device.modelName} to cart`}
+          title="Add to Cart"
+        >
+          <ShoppingCart size={13} />
+        </button>
+
+        <button
+          onClick={handleWhatsAppInquiry}
+          className="premium-btn btn-secondary btn-icon-action btn-whatsapp"
+          aria-label={`Inquire about ${device.brand} ${device.modelName} on WhatsApp`}
+          title="Inquire on WhatsApp"
+        >
+          <MessageCircle size={13} fill="#25D366" style={{ color: '#128C7E' }} />
+        </button>
+
+        <button
+          onClick={handleBuyNow}
+          className="premium-btn btn-primary btn-buy-now"
+          disabled={device.stockCount === 0}
+        >
+          <span>Buy Now</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+
+function CardDetails({ device }: { device: Device }) {
+  // Helper: Format Condition Grade
+  const getGradeText = (grade?: string) => {
+    if (!grade) return '';
+    if (grade === 'A_plus') return 'A+ Grade (Like New)';
+    if (grade === 'A') return 'A Grade (Excellent)';
+    if (grade === 'B_plus') return 'B+ Grade (Good)';
+    if (grade === 'B') return 'B Grade (Average)';
+    return 'C Grade (Heavy Usage)';
+  };
+
+  // Helper: Format Warranty Expiration
+  const getWarrantyExpiryString = (dateString?: string) => {
+    if (!dateString) return 'No Warranty';
+    const d = new Date(dateString);
+    return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  };
+
+  const purchaseYear = device.originalPurchaseDate
+    ? new Date(device.originalPurchaseDate).getFullYear()
+    : null;
+
+  // Extract and sanitize specs — ensures NO empty icons or orphaned "mAh" units render
+  const cleanRam = device.ram && device.ram.trim() ? device.ram.trim() : '';
+  const cleanStorage = device.storage && device.storage.trim() ? device.storage.trim() : '';
+
+  // Processor: skip if empty, '0', '-', 'N/A', or less than 2 chars
+  const rawProcessor = device.processor ? device.processor.trim() : '';
+  const cleanProcessor = rawProcessor && rawProcessor !== '0' && rawProcessor !== '-' && rawProcessor !== 'N/A' && rawProcessor.length > 1
+    ? rawProcessor.split(' ')[0]
+    : '';
+
+  // Display: skip if empty, '-', 'N/A', or no digit (needs an actual size number)
+  const rawDisplay = device.display ? device.display.trim() : '';
+  const cleanDisplay = rawDisplay && rawDisplay !== '-' && rawDisplay !== 'N/A' && /\d/.test(rawDisplay)
+    ? rawDisplay.split(',')[0]
+    : '';
+
+  let cleanBattery = '';
+  if (device.battery && device.battery.trim()) {
+    const bMatch = device.battery.match(/\d+/);
+    if (bMatch && parseInt(bMatch[0], 10) >= 500) {
+      cleanBattery = `${bMatch[0]} mAh`;
+    }
+  }
+
+  // Cameras: skip if empty, '0', '-', 'N/A', or no digit
+  const rawCameras = device.cameras ? device.cameras.trim() : '';
+  const cleanCameras = rawCameras && rawCameras !== '0' && rawCameras !== '-' && rawCameras !== 'N/A' && /\d/.test(rawCameras)
+    ? rawCameras.split(' ')[0]
+    : '';
+
+  const validSpecs = [
+    cleanRam ? { icon: Layers, text: `${cleanRam} RAM` } : null,
+    cleanStorage ? { icon: Database, text: `${cleanStorage} ROM` } : null,
+    cleanBattery ? { icon: Battery, text: cleanBattery } : null,
+    cleanProcessor ? { icon: Cpu, text: cleanProcessor } : null,
+    cleanDisplay ? { icon: Smartphone, text: cleanDisplay } : null,
+    cleanCameras ? { icon: Camera, text: cleanCameras } : null,
+  ].filter(Boolean) as { icon: React.FC<{ size?: number }>; text: string }[];
+
+  return (
+    <>
       {/* Specs Summary - Only renders when valid, meaningful specs exist */}
       {validSpecs.length > 0 && (
         <div className="product-specs-container">
@@ -406,85 +506,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
           <div>Condition: <strong>{device.demoPhysicalCondition}</strong></div>
         </div>
       )}
-
-      {/* Pricing and EMI */}
-      <div className="product-card-pricing" style={{ margin: 'auto 0 10px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexWrap: 'wrap' }}>
-          <span className="product-card-price">
-            ₹{device.offerPrice.toLocaleString('en-IN')}
-          </span>
-          {device.price > device.offerPrice && (
-            <span className="product-card-original-price">
-              ₹{device.price.toLocaleString('en-IN')}
-            </span>
-          )}
-        </div>
-        <div className="product-card-emi">
-          EMI from ₹{emiPrice.toLocaleString('en-IN')}/mo*
-        </div>
-      </div>
-
-      {/* Stock Status & Compare */}
-      <div className="product-card-meta-row">
-        {/* Stock Badge */}
-        {device.stockCount === 0 ? (
-          <span className="badge badge-out">Out of stock</span>
-        ) : device.stockCount <= 2 ? (
-          <span className="badge badge-low-stock">Only {device.stockCount} left</span>
-        ) : (
-          <span className="badge badge-stock">In stock</span>
-        )}
-
-        {/* Compare Checkbox */}
-        <label
-          onClick={(e) => e.stopPropagation()}
-          className="product-card-compare"
-        >
-          <input
-            type="checkbox"
-            checked={isCompared}
-            onChange={handleCompareChange}
-            style={{
-              cursor: 'pointer',
-              width: '13px',
-              height: '13px',
-              accentColor: 'var(--primary)'
-            }}
-          />
-          <GitCompare size={11} />
-          <span>Compare</span>
-        </label>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="product-card-actions">
-        <button
-          onClick={handleAddToCart}
-          className="premium-btn btn-secondary btn-icon-action"
-          disabled={device.stockCount === 0}
-          aria-label={`Add ${device.brand} ${device.modelName} to cart`}
-          title="Add to Cart"
-        >
-          <ShoppingCart size={13} />
-        </button>
-
-        <button
-          onClick={handleWhatsAppInquiry}
-          className="premium-btn btn-secondary btn-icon-action btn-whatsapp"
-          aria-label={`Inquire about ${device.brand} ${device.modelName} on WhatsApp`}
-          title="Inquire on WhatsApp"
-        >
-          <MessageCircle size={13} fill="#25D366" style={{ color: '#128C7E' }} />
-        </button>
-
-        <button
-          onClick={handleBuyNow}
-          className="premium-btn btn-primary btn-buy-now"
-          disabled={device.stockCount === 0}
-        >
-          <span>Buy Now</span>
-        </button>
-      </div>
-    </div>
+    </>
   );
-};
+}

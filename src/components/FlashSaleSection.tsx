@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { FlashSale, Device } from '../types';
 import {
-  Flame, Timer, ShoppingCart, Heart, GitCompare, MessageCircle, Database
+  Flame, Timer, ShoppingCart, Heart, GitCompare, MessageCircle
 } from 'lucide-react';
 
 interface FlashSaleCardProps {
@@ -246,19 +246,15 @@ const FlashSaleCard: React.FC<FlashSaleCardProps> = ({ sale, device }) => {
       <div style={{ display: 'flex', flexDirection: 'column', flex: 1, marginTop: '10px' }}>
         <div className="product-card-brand">{device.brand}</div>
         <h3 className="product-card-title" title={`${device.brand} ${device.modelName}`}>
-          {device.modelName}
+          <a className="home-product-link" href={`#product/${device.id}`} onClick={event => {
+              event.stopPropagation();
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              navigateTo(`product/${device.id}`);
+            }}>
+            {device.modelName}
+          </a>
         </h3>
-        <div className="product-card-variant">
-          Variant: {device.variant}
-        </div>
-
-        {/* Spec Chips (RAM/Storage) */}
-        {device.ram && device.storage && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)', margin: '6px 0 10px 0' }}>
-            <Database size={12} style={{ color: 'var(--primary)' }} />
-            <span>{device.ram} RAM • {device.storage} ROM</span>
-          </div>
-        )}
 
         {/* Pricing */}
         <div className="product-card-price-row">

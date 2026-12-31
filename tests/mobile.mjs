@@ -6,7 +6,10 @@ import { chromium, firefox, webkit } from 'playwright';
 const products = [{
   id: 'phone1', name: 'Test phone', brand: 'Apple', images: ['/logo.jpg', '/logo.jpg?v=2'],
   colors: ['Blue'], stock: 5, discount_price: 999, price: 1100, status: 'available',
-  category: 'phone', specifications: {}, features: [],
+  category: 'used',
+  ram: '8', storage: '256GB', variant: '256Gb', processor: 'A16 Bionic', battery_health: 97,
+  condition_grade: 'A', original_charger_available: true, current_warranty_status: 'expired',
+  specifications: {}, features: [],
 }];
 
 async function check(browser, width, height) {
@@ -81,8 +84,15 @@ async function check(browser, width, height) {
   await page.locator('[aria-label="Shopping cart"]:visible').first().click();
   await page.locator('.cart-drawer-body').waitFor();
   await page.locator('[aria-label="Close cart"]').click();
+  const card = page.locator('.catalog-results-col .product-card-container').first();
+  assert.doesNotMatch(await card.innerText(), /\bRAM\b|\bROM\b|A16|Battery Health|Warranty|Charger Included|Variant:/i);
+  await card.locator('.home-product-link').click();
+  await page.getByRole('heading', { name: 'Technical Specifications' }).waitFor();
+  const details = await page.locator('main').innerText();
+  for (const value of ['8GB RAM', '256GB Storage', 'A16 Bionic', '97%', 'A Grade', 'Warranty Expired', 'Original Charger: Yes']) {
+    assert.ok(details.includes(value), 'Missing product information: ' + value);
+  }
   if (width <= 768) {
-    await page.goto('https://store.test/#product/phone1');
     await page.locator('.product-actions').waitFor();
     await page.locator('.gallery-dots button').nth(1).click();
     await page.waitForFunction(() => {

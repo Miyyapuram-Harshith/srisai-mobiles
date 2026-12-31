@@ -1175,7 +1175,7 @@ export const App: React.FC = () => {
               ) : (
                 <div className="grid-responsive">
                   {sortedDevices.map(device => (
-                    <ProductCard key={device.id} device={device} />
+                    <ProductCard key={device.id} device={device} compact />
                   ))}
                 </div>
               )}
@@ -1258,7 +1258,7 @@ export const App: React.FC = () => {
 
               <div className="grid-responsive">
                 {instagramDevices.map(d => (
-                  <ProductCard key={d.id} device={d} />
+                  <ProductCard key={d.id} device={d} compact />
                 ))}
               </div>
             </div>
