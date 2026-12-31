@@ -59,24 +59,26 @@ export function StoreNav({ closeDrawer }: { closeDrawer?: () => void }) {
     const outside = (event: Event) => {
       if (!nav.current?.contains(event.target as Node)) setOpen(null);
     };
+    // Safari can leave keyboard focus outside a clicked button.
+    const escape = (event: KeyboardEvent) => {
+      if (mobile || event.key !== 'Escape') return;
+      document.getElementById(id + '-button-' + open)?.focus();
+      setOpen(null);
+    };
+    document.addEventListener('keydown', escape);
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', outside);
     return () => {
+      document.removeEventListener('keydown', escape);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('focusin', outside);
     };
-  }, [open]);
+  }, [open, mobile, id]);
 
   useEffect(() => setOpen(null), [currentRoute]);
 
   return <nav ref={nav} className={mobile ? 'store-nav store-nav-mobile' : 'store-nav sub-header-nav'}
-    aria-label="Store sections" onKeyDown={event => {
-      if (!mobile && event.key === 'Escape' && open !== null) {
-        event.preventDefault();
-        document.getElementById(id + '-button-' + open)?.focus();
-        setOpen(null);
-      }
-    }}>
+    aria-label="Store sections">
     {items.map(({ label, groups, active, count, icon: Icon }, index) => {
       const expanded = open === index;
       const panel = id + '-panel-' + index;
