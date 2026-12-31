@@ -35,7 +35,7 @@ export const HeroCarousel: React.FC = () => {
       clearInterval(timerRef.current);
     }
 
-    if (activeBanners.length === 0) return;
+    if (activeBanners.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const currentBanner = activeBanners[currentIndex];
     const duration = (currentBanner?.slideshow_timer || 5) * 1000;

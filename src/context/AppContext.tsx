@@ -72,7 +72,8 @@ interface AppContextType {
     paymentMethod: Order['paymentMethod'],
     isPreorder?: boolean,
     pickupDate?: string,
-    pickupTime?: string
+    pickupTime?: string,
+    verification?: string
   ) => Promise<Order | null>;
   
   // ERP operations
@@ -86,7 +87,6 @@ interface AppContextType {
   // Audit Logs
   auditLogs: AuditLog[];
   addAuditLog: (action: string, adminName?: string, details?: Partial<Omit<AuditLog, 'id' | 'action'>>) => void;
-  clearAuditLogs: () => void;
 
   // Permissions switch
   adminRole: PermissionRole;
@@ -857,7 +857,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     paymentMethod: Order['paymentMethod'],
     isPreorder = false,
     pickupDate?: string,
-    pickupTime?: string
+    pickupTime?: string,
+    verification?: string
   ): Promise<Order | null> => {
     if (cart.length === 0) return null;
 
@@ -967,7 +968,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       callLogs: []
     };
 
-    const saved = await api.post<any>('/api/orders', { ...mapOrderToDbOrder(newOrder), coupon: normCoupon });
+    const saved = await api.post<any>('/api/orders', { ...mapOrderToDbOrder(newOrder), coupon: normCoupon },
+      { headers: verification ? { 'X-Turnstile-Token': verification } : {} });
     if (saved?.id !== newOrder.id) throw new Error('Order confirmation unavailable. Check My Orders before retrying.');
     setOrders(prev => [newOrder, ...prev.filter(o => o.id !== newOrder.id)]);
     void Promise.allSettled([refetchProducts(), refetchAccessories(), refetchFlashSales()]);
@@ -1219,13 +1221,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       created_at: log.createdAt,
     }).catch(err => {
       console.warn('Failed to persist audit log to D1:', err);
-    });
-  };
-
-  const clearAuditLogs = () => {
-    setAuditLogs([]);
-    api.delete('/api/audit-logs').catch(err => {
-      console.warn('Failed to clear audit logs from D1:', err);
     });
   };
 
@@ -1656,7 +1651,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // OMS & ERP operations
       updateOrderStatus, updateOrderDelivery, updateOrderPayment,
       addOrderNote, issueRefund, addCallLog,
-      auditLogs, addAuditLog, clearAuditLogs,
+      auditLogs, addAuditLog,
       adminRole, setAdminRole,
  
       // WhatsApp Settings & Analytics
@@ -1697,7 +1692,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }}>
       {children}
       {/* Toast Overlay Renderer */}
-      <div className="toast-stack">
+      <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map(t => (
           <div
             key={t.id}

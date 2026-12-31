@@ -12,7 +12,7 @@ interface Env {
 async function signed(request: Request, raw: string, secret: string) {
   const time = request.headers.get('x-webhook-timestamp');
   const signature = request.headers.get('x-webhook-signature');
-  if (!time || !signature) return false;
+  if (!time || !signature || !/^\d{13}$/.test(time) || Math.abs(Date.now()-Number(time)) > 300_000) return false;
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
     {name:'HMAC', hash:'SHA-256'}, false, ['verify']);
@@ -53,16 +53,28 @@ export const onRequestPost: PagesFunction<Env> = async ({env, request, params}) 
         if (typeof line?.deviceId !== 'string' || !Number.isSafeInteger(line.quantity) || line.quantity < 1) return invalid();
         const count = (quantities.get(line.deviceId) || 0) + line.quantity;
         quantities.set(line.deviceId, count);
-        const row = await env.DB.prepare(`SELECT price,discount_price,stock,status FROM products WHERE id=?
-          UNION ALL SELECT price,discount_price,stock,status FROM accessories WHERE id=? LIMIT 1`)
+        const row = await env.DB.prepare(`SELECT 'phone' AS kind,price,discount_price,stock,status FROM products WHERE id=?
+          UNION ALL SELECT 'accessory' AS kind,price,discount_price,stock,status FROM accessories WHERE id=? LIMIT 1`)
           .bind(line.deviceId,line.deviceId).first();
         if (!row || row.status !== 'available' || Number(row.stock) < count) return invalid();
-        subtotal += Number(row.discount_price || row.price) * line.quantity;
+        let price = Number(row.discount_price || row.price);
+        if (row.kind === 'phone') {
+          const sale = await env.DB.prepare(`SELECT discount_percentage, stock_limit, sold_count FROM flash_sales
+            WHERE product_id=? AND enabled=1 AND julianday(start_time)<=julianday('now')
+            AND julianday(end_time)>julianday('now') AND (stock_limit=0 OR sold_count<stock_limit)
+            ORDER BY created_at DESC LIMIT 1`).bind(line.deviceId).first();
+          if (sale && Number(sale.discount_percentage)>0) {
+            if (sale.stock_limit && Number(sale.sold_count)+count>Number(sale.stock_limit)) return invalid();
+            price = Math.round(Number(row.price)*(1-Number(sale.discount_percentage)/100));
+          }
+        }
+        if (!(price>0)) return invalid();
+        subtotal += price * line.quantity;
       }
       const discount = Math.round(subtotal * (input.coupon === 'SAI10' ? .1 : input.coupon === 'NEW5' ? .05 : 0));
       const delivery = checkPincodeServiceability(String(input.pin), subtotal-discount);
       if (!input.pickup && !delivery.serviceable) return invalid();
-      const paise = Math.round((subtotal-discount+(input.pickup ? 0 : delivery.deliveryCharge))*100);
+      const paise = Math.round((subtotal-discount+(input.pickup || input.coupon === 'FREESHIP' ? 0 : delivery.deliveryCharge))*100);
       if (!Number.isSafeInteger(paise) || paise < 100 || paise !== input.paise) {
         return errorResponse('Cart price changed or offer unsupported. Refresh before paying.', 'PRICE',409);
       }

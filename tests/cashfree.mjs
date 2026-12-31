@@ -36,4 +36,18 @@ for(let i=0;i<2;i++) assert.equal((await call('webhook',event,{'x-webhook-timest
 assert.equal((await (await call('verify',{id})).json()).data.paid,true);
 assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cashfree_sandbox WHERE paid_at IS NOT NULL').get().n,1);
 assert.equal(db.prepare('SELECT stock FROM products WHERE id=?').get(input.cart[0].deviceId).stock,5);
+
+const old=String(Date.now()-600000);
+const stale=createHmac('sha256','test').update(old+JSON.stringify(event)).digest('base64');
+assert.equal((await call('webhook',event,{'x-webhook-timestamp':old,'x-webhook-signature':stale})).status,401);
+db.exec("INSERT INTO flash_sales(id,product_id,start_time,end_time,discount_percentage) VALUES('active','apple-iphone-15-pro-max',datetime('now','-1 hour'),datetime('now','+1 hour'),10)");
+const salePrice=Math.round(db.prepare("SELECT price FROM products WHERE id='apple-iphone-15-pro-max'").get().price*.9)*100;
+assert.equal((await call('create',{...input,id:crypto.randomUUID(),paise:1})).status,409);
+assert.equal((await call('create',{...input,paise:salePrice})).status,409);
 console.log('Sandbox checkout checks passed');
+const saleId=crypto.randomUUID();
+globalThis.fetch=async(_,options)=>{
+  assert.equal(JSON.parse(options.body).order_amount,salePrice/100);
+  return Response.json({order_id:saleId,payment_session_id:'sale-session'});
+};
+assert.equal((await call('create',{...input,id:saleId,paise:salePrice})).status,200);

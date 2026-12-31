@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const rawKey = context.params.key;
     const key = Array.isArray(rawKey) ? rawKey.join('/') : (rawKey as string);
 
-    if (!key) {
+    if (!key || !/^uploads\/[a-z0-9_-]+\.(jpe?g|png|gif|webp|mp4|webm)$/i.test(key)) {
       return errorResponse('Object key required', 'BAD_REQUEST', 400);
     }
 
@@ -36,7 +36,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     object.writeHttpMetadata(headers);
     headers.set('etag', object.httpEtag);
     headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-    headers.set('Access-Control-Allow-Origin', '*');
+    if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(headers.get('content-type') || '')) {
+      return errorResponse('Unsupported media', 'UNSUPPORTED', 415);
+    }
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    headers.set('X-Content-Type-Options', 'nosniff');
 
     return new Response(object.body, { headers });
   } catch (err: any) {

@@ -57,6 +57,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ device }) => {
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
     addToCart(device.id, device.colors[0]);
+    showToast(`${device.modelName} added to cart`, 'success');
   };
 
   const handleBuyNow = (e: React.MouseEvent) => {

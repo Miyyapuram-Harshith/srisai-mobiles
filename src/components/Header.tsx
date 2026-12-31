@@ -323,7 +323,7 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             title="Shopping Cart"
           >
-            <ShoppingCart size={18} />
+            <ShoppingCart key={cartCount} className={cartCount ? "cart-updated" : undefined} size={18} />
             {cartCount > 0 && (
               <span style={{
                 position: 'absolute',
@@ -617,7 +617,7 @@ export const Header: React.FC<HeaderProps> = ({
                 position: 'relative'
               }}
             >
-              <ShoppingCart size={18} />
+              <ShoppingCart key={cartCount} className={cartCount ? "cart-updated" : undefined} size={18} />
               {cartCount > 0 && (
                 <span style={{
                   position: 'absolute',

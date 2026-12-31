@@ -18,6 +18,7 @@ export const AccessoryDetailModal: React.FC<AccessoryDetailModalProps> = ({
 
   const [selectedColor, setSelectedColor] = useState(accessory.colors[0] || 'Default');
   const [quantity, setQuantity] = useState(1);
+  const touch = React.useRef<{x:number;y:number} | null>(null);
   const [activeImage, setActiveImage] = useState(accessory.images[0] || 'logo.jpg');
 
   const isWishlisted = wishlist.includes(accessory.id);
@@ -97,7 +98,24 @@ export const AccessoryDetailModal: React.FC<AccessoryDetailModalProps> = ({
             backgroundColor: 'var(--bg-subtle)'
           }}>
             <img 
-              src={activeImage} 
+              key={activeImage}
+              className="gallery-photo"
+              onTouchStart={event => {
+                const finger = event.touches[0];
+                touch.current = event.touches.length === 1 ? { x:finger.clientX, y:finger.clientY } : null;
+              }}
+              onTouchCancel={() => { touch.current = null; }}
+              onTouchEnd={event => {
+                const start = touch.current;
+                touch.current = null;
+                if (!start || accessory.images.length < 2) return;
+                const end = event.changedTouches[0];
+                const dx = end.clientX - start.x;
+                if (Math.abs(dx) < 42 || Math.abs(dx) <= Math.abs(end.clientY-start.y)) return;
+                const next = accessory.images.indexOf(activeImage) + (dx < 0 ? 1 : -1);
+                if (accessory.images[next]) setActiveImage(accessory.images[next]);
+              }}
+              src={activeImage}
               alt={accessory.name} 
               style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
             />

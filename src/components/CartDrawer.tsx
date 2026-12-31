@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CheckoutCheck } from './CheckoutCheck';
 import { testCheckout } from '../lib/cashfree';
 import { useApp } from '../context/AppContext';
 import { checkPincodeServiceability, getEstimatedDateString } from '../utils/pincodeService';
@@ -17,10 +18,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   const { 
     cart, devices, accessories, flashSales, updateCartQty, removeFromCart, selectedAddress, setSelectedAddress,
-    currentUser, createOrder, navigateTo, addresses, addAddress, storeSettings
+    currentUser, createOrder, navigateTo, addresses, addAddress, storeSettings, showToast
   } = useApp();
 
   const [coupon, setCoupon] = useState('');
+  const [verification, setVerification] = useState<string|null>(null);
+  const [challenge, resetChallenge] = useState(0);
   const [paying, setPaying] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -230,7 +233,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
   const online = paymentMethod !== 'cod' && paymentMethod !== 'store_payment';
   const handlePlaceOrder = async () => {
-    if (paying) return;
+    if (paying || verification === null) return;
     if (!currentUser) {
       onOpenLogin();
       return;
@@ -253,11 +256,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           cart: cart.map(({deviceId, quantity}) => ({deviceId, quantity})),
           pin: selectedAddress?.pincode, pickup: deliveryType === 'store_pickup',
           coupon: appliedCoupon, paise: Math.round(grandTotal * 100)
-        });
-        alert(paid ? 'Sandbox payment verified. No real order placed.' : 'Sandbox payment not confirmed.');
+        }, verification);
+        showToast(paid ? 'Sandbox payment verified. No real order placed.' : 'Sandbox payment not confirmed.', paid ? 'success' : 'info');
       } catch (error) {
         alert(error instanceof Error ? error.message : 'Sandbox checkout unavailable.');
       } finally {
+        setVerification(null);
+        resetChallenge(n => n + 1);
         setPaying(false);
       }
       return;
@@ -287,7 +292,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         paymentMethod,
         isPreorder,
         deliveryType === 'store_pickup' ? pickupDate : undefined,
-        deliveryType === 'store_pickup' ? pickupTime : undefined
+        deliveryType === 'store_pickup' ? pickupTime : undefined, verification
       );
 
       if (order) {
@@ -300,6 +305,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Order could not be confirmed. Check My Orders before retrying.');
     } finally {
+      setVerification(null);
+      resetChallenge(n => n + 1);
       setPaying(false);
     }
   };
@@ -315,7 +322,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   if (orderSuccess) {
     return (
       <div className="mobile-sheet-backdrop animate-fade">
-        <div className="mobile-sheet-panel is-narrow" style={{
+        <div role="status" className="mobile-sheet-panel is-narrow checkout-confirmed" style={{
           textAlign: 'center',
           padding: '32px 22px',
           alignItems: 'center',
@@ -884,6 +891,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               </div>
             </div>
 
+            {isCheckingOut && <CheckoutCheck key={challenge} onToken={setVerification} />}
             {/* Checkout Action Button */}
             {!isCheckingOut ? (
               <button
@@ -900,7 +908,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             ) : (
               <button
                 onClick={handlePlaceOrder}
-                disabled={paying}
+                disabled={paying || verification === null}
                 className="premium-btn btn-primary"
                 style={{
                   width: '100%', padding: '12px', borderRadius: '12px', fontSize: '14px',
@@ -909,7 +917,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 }}
               >
                 <Sparkles size={16} fill="white" />
-                <span>{paying ? 'Checking payment…' : online ? 'Test Cashfree checkout' : 'Confirm Order'}</span>
+                <span>{paying ? 'Confirming…' : verification === null ? 'Verifying…' : online ? 'Test Cashfree checkout' : 'Confirm Order'}</span>
               </button>
             )}
 

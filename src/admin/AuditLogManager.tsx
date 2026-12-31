@@ -9,13 +9,13 @@ import {
   resolveAuditLogMeta,
 } from '../utils/auditDiff';
 import {
-  ShieldCheck, Search, Trash2, Terminal, Users, Activity,
+  ShieldCheck, Search, Terminal, Users, Activity,
   RefreshCw, Download, ChevronDown, ChevronUp, Lock, ShieldAlert, ArrowRight
 } from 'lucide-react';
 
 export const AuditLogManager: React.FC = () => {
   const {
-    auditLogs, clearAuditLogs, adminRole, currentUser, admins, refetchAuditLogs, showToast,
+    auditLogs, adminRole, currentUser, admins, refetchAuditLogs, showToast,
   } = useApp();
 
   const [activeView, setActiveView] = useState<'employee_tracking' | 'system_audit'>('system_audit');
@@ -57,13 +57,6 @@ export const AuditLogManager: React.FC = () => {
       showToast('Unable to reach cloud audit endpoint.', 'error');
     } finally {
       setIsRefreshing(false);
-    }
-  };
-
-  const handleClearLogs = () => {
-    if (window.confirm('WARNING: Permanently clear all operational audit logs? This action is irreversible.')) {
-      clearAuditLogs();
-      showToast('Operational audit feed cleared.', 'info');
     }
   };
 
@@ -209,23 +202,6 @@ export const AuditLogManager: React.FC = () => {
             <Download size={14} />
             <span>Export CSV</span>
           </button>
-          {auditLogs.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearLogs}
-              className="premium-btn btn-secondary btn-compact"
-              style={{
-                borderRadius: '10px',
-                borderColor: 'rgba(239, 68, 68, 0.35)',
-                color: 'var(--error)',
-                background: 'rgba(239, 68, 68, 0.07)',
-                fontSize: '12px',
-              }}
-            >
-              <Trash2 size={14} />
-              <span>Clear Feed</span>
-            </button>
-          )}
         </div>
       </div>
 

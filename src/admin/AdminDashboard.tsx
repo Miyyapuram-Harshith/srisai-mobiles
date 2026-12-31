@@ -12,6 +12,29 @@ import {
   ChevronDown, ChevronUp, Search, ExternalLink
 } from 'lucide-react';
 
+function Metric({value, money=false}:{value:number;money?:boolean}) {
+  const [shown,setShown] = useState(value);
+  const previous = React.useRef(value);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = value;
+    if (from === value || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const tick = (now:number) => {
+      const t = Math.min(1, Math.max(0, (now-start)/260));
+      setShown(t === 1 ? value : Math.round(from+(value-from)*(1-(1-t)**3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  },[value]);
+  return <span style={{fontVariantNumeric:'tabular-nums'}}>{money && '₹'}{shown.toLocaleString('en-IN')}</span>;
+}
+
 interface AdminDashboardProps {
   onOpenAuditLogs?: () => void;
 }
@@ -215,7 +238,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>PAID ORDER VALUE</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>₹{totalRevenue.toLocaleString('en-IN')}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={totalRevenue} money /></span>
           </div>
         </div>
 
@@ -230,7 +253,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>TODAY'S SALES ({ordersToday.length})</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>₹{revenueToday.toLocaleString('en-IN')}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={revenueToday} money /></span>
           </div>
         </div>
 
@@ -245,7 +268,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>TOTAL ORDERS</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>{orders.length}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={orders.length} /></span>
           </div>
         </div>
 
@@ -260,7 +283,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>UNITS SOLD ({unitsSoldToday} today)</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>{totalUnitsSold}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={totalUnitsSold} /></span>
           </div>
         </div>
 
@@ -277,7 +300,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>PENDING ORDERS</span>
             <span style={{ fontSize: '20px', fontWeight: 800, color: pendingOrders.length > 0 ? 'var(--error)' : 'inherit' }}>
-              {pendingOrders.length}
+              <Metric value={pendingOrders.length} />
             </span>
           </div>
         </div>
@@ -293,7 +316,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>IN DISPATCH / TRANSIT</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>{inTransitOrders.length}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={inTransitOrders.length} /></span>
           </div>
         </div>
 
@@ -308,7 +331,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>AVG. PAID ORDER</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>₹{aov.toLocaleString('en-IN')}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={aov} money /></span>
           </div>
         </div>
 
@@ -325,7 +348,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>LOW STOCK ALERTS</span>
             <span style={{ fontSize: '20px', fontWeight: 800, color: lowStockProducts.length > 0 ? '#f59e0b' : 'inherit' }}>
-              {lowStockProducts.length}
+              <Metric value={lowStockProducts.length} />
             </span>
           </div>
         </div>
@@ -341,7 +364,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
           </div>
           <div>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600, display: 'block' }}>WHATSAPP INQUIRIES</span>
-            <span style={{ fontSize: '20px', fontWeight: 800 }}>{whatsAppAnalytics?.totalClicks || 0}</span>
+            <span style={{ fontSize: '20px', fontWeight: 800 }}><Metric value={whatsAppAnalytics?.totalClicks || 0} /></span>
           </div>
         </div>
 
@@ -372,7 +395,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onOpenAuditLogs 
               <line x1={padding} y1={chartHeight / 2} x2={chartWidth - padding} y2={chartHeight / 2} stroke="var(--border-color)" strokeWidth={0.5} strokeDasharray="3 3" />
               <line x1={padding} y1={chartHeight - padding} x2={chartWidth - padding} y2={chartHeight - padding} stroke="var(--border-color)" strokeWidth={1} />
               
-              <polyline fill="none" stroke="var(--primary)" strokeWidth="3" points={points} />
+              <polyline key={points} className="sales-line" pathLength="1" fill="none" stroke="var(--primary)" strokeWidth="3" points={points} />
 
               {chartData.map((d, i) => {
                 const x = padding + (i * (graphWidth / (chartData.length - 1)));

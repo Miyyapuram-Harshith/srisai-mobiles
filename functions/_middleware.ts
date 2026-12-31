@@ -4,7 +4,10 @@
  * SEO-friendly: API routes return noindex; HTML responses remain indexable.
  */
 
-export const onRequest: PagesFunction = async (context) => {
+import { guard, type GuardEnv } from './_shared/guard';
+import { errorResponse } from './_shared/responses';
+
+export const onRequest: PagesFunction<GuardEnv> = async (context) => {
   const url = new URL(context.request.url);
   const origin = context.request.headers.get('origin');
   if (url.pathname.startsWith('/api/') && origin && origin !== url.origin &&
@@ -30,7 +33,19 @@ export const onRequest: PagesFunction = async (context) => {
   }
 
   // 3. Process downstream API handler or static asset request
-  const response = await context.next();
+  const api = url.pathname.startsWith('/api/');
+  const route = url.pathname.split('/')[2];
+  let response: Response;
+  try {
+    const rejected = api && await guard(context.request, context.env || {});
+    response = rejected || await context.next();
+  } catch {
+    response = errorResponse('Service unavailable', 'UNAVAILABLE', 503);
+  }
+  if (response.status >= 500) {
+    console.error(JSON.stringify({ route: api ? route : 'asset', method: context.request.method,
+      status: response.status, ray: context.request.headers.get('cf-ray') }));
+  }
 
   const contentType = (response.headers.get('content-type') || '').toLowerCase();
 

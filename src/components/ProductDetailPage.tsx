@@ -175,7 +175,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
 
   const handleAddToCart = () => {
     addToCart(device.id, selectedColor);
-    alert(`${device.modelName} (${selectedColor}) added to cart.`);
+    showToast(`${device.modelName} (${selectedColor}) added to cart`, 'success');
   };
 
   const handleBuyNow = () => {
@@ -311,7 +311,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                   onMouseMove={handleMouseMove}
                   onMouseLeave={handleMouseLeave}
                 >
-                  <img src={activeImage} alt={device.modelName} loading="lazy" style={{ maxHeight: '85%', maxWidth: '85%', objectFit: 'contain' }} />
+                  <img key={activeImage} className="gallery-photo" src={activeImage} alt={device.modelName} loading="lazy" style={{ maxHeight: '85%', maxWidth: '85%', objectFit: 'contain' }} />
                   <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 10, ...zoomStyle }} />
                   {device.videoUrl && (
                     <button 
@@ -505,7 +505,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                       if (mobileGalleryRef.current) {
                         mobileGalleryRef.current.scrollTo({
                           left: i * mobileGalleryRef.current.clientWidth,
-                          behavior: 'smooth'
+                          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
                         });
                       }
                     }}
@@ -538,7 +538,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                     if (mobileGalleryRef.current) {
                       mobileGalleryRef.current.scrollTo({
                         left: index * mobileGalleryRef.current.clientWidth,
-                        behavior: 'smooth'
+                        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
                       });
                     }
                   }}
@@ -1220,7 +1220,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                 className="glass-card" 
                 onClick={() => {
                   navigateTo(`product/${d.id}`);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
                 }} 
                 style={{ cursor: 'pointer', padding: '16px', display: 'flex', flexDirection: 'column' }}
               >
@@ -1250,7 +1250,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                 className="glass-card" 
                 onClick={() => {
                   navigateTo(`product/${d.id}`);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
                 }} 
                 style={{ cursor: 'pointer', padding: '16px', display: 'flex', flexDirection: 'column' }}
               >
@@ -1280,7 +1280,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                 className="glass-card" 
                 onClick={() => {
                   navigateTo(`product/${d.id}`);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
                 }} 
                 style={{ cursor: 'pointer', padding: '16px', display: 'flex', flexDirection: 'column' }}
               >

@@ -96,6 +96,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!body) return errorResponse('Missing audit log payload', 'BAD_REQUEST', 400);
 
     const entries = Array.isArray(body) ? body : [body];
+    if (entries.length !== 1) return errorResponse('One event per request', 'INVALID', 400);
     const requestIp = getClientIp(context.request);
     const requestUa = context.request.headers.get('User-Agent') || '';
     const inserted: any[] = [];
@@ -117,14 +118,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         severity: String(raw.severity || 'info'),
         changes: Array.isArray(raw.changes) ? raw.changes.slice(0, 40) : [],
         metadata: raw.metadata && typeof raw.metadata === 'object' ? raw.metadata : {},
-        ip_address: raw.ip_address && raw.ip_address !== '0.0.0.0' ? raw.ip_address : requestIp,
-        user_agent: raw.user_agent || raw.userAgent || requestUa.slice(0, 240),
-        date_label: raw.date_label || raw.date || now.toLocaleDateString('en-IN'),
+        ip_address: requestIp,
+        user_agent: requestUa.slice(0, 240),
+        date_label: now.toLocaleDateString('en-IN'),
         time_label:
-          raw.time_label ||
-          raw.time ||
           now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        created_at: raw.created_at || raw.createdAt || now.toISOString(),
+        created_at: now.toISOString(),
       };
 
       const { sql, values } = buildInsertQuery('audit_logs', row);
@@ -139,13 +138,5 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 };
 
-export const onRequestDelete: PagesFunction<Env> = async (context) => {
-  try {
-    await ensureAuditTable(context.env.DB);
-    await context.env.DB.prepare('DELETE FROM audit_logs').run();
-    return successResponse({ cleared: true });
-  } catch (err: any) {
-    console.error('DELETE /api/audit-logs error:', err);
-    return errorResponse(err.message || 'Failed to clear audit logs', 'DB_ERROR', 500);
-  }
-};
+export const onRequestDelete: PagesFunction<Env> = () =>
+  errorResponse('Activity history is append-only.', 'READ_ONLY', 405);

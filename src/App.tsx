@@ -21,6 +21,12 @@ const AccessoryDetailModal = React.lazy(() => import('./components/AccessoryDeta
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SlidersHorizontal, Trash2, Heart, Smartphone, MessageCircle, Tag, ArrowUpDown, X } from 'lucide-react';
 
+function StoreSkeleton() {
+  return <div className="store-placeholder" role="status" aria-label="Loading store">
+    <div /><div /><div /><div /><div />
+  </div>;
+}
+
 const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: string }> = ({ size = 20, style, fill = 'none' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -177,6 +183,17 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (isMobileFilterOpen || isMobileSortOpen) {
       document.body.style.overflow = 'hidden';
+      const close = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          setIsMobileFilterOpen(false);
+          setIsMobileSortOpen(false);
+        }
+      };
+      window.addEventListener('keydown', close);
+      return () => {
+        window.removeEventListener('keydown', close);
+        document.body.style.overflow = '';
+      };
     } else {
       document.body.style.overflow = '';
     }
@@ -1554,17 +1571,7 @@ export const App: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-            <div style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '50%',
-              border: '4px solid var(--border-color)',
-              borderTopColor: 'var(--primary)',
-              animation: 'spin 1s linear infinite'
-            }} />
-            <span style={{ fontSize: '14px', fontWeight: 500 }}>Connecting to Sri Sai database...</span>
-          </div>
+          <StoreSkeleton />
         )}
       </div>
     );
@@ -1588,16 +1595,16 @@ export const App: React.FC = () => {
       {/* 2. Main Page Router Container */}
       {isRouteAdmin ? (
         <div style={{ flex: 1 }}>
-          <React.Suspense fallback={<div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)' }}><div className="animate-spin" style={{ width: '32px', height: '32px', margin: '0 auto 12px', border: '3px solid var(--border-color)', borderTopColor: 'var(--primary)', borderRadius: '50%' }} />Loading Portal...</div>}>
+          <React.Suspense fallback={<StoreSkeleton />}>
             {renderRoute()}
           </React.Suspense>
         </div>
       ) : (
         <main className="container store-main">
-          <React.Suspense fallback={<div style={{ textAlign: 'center', padding: '80px 20px', color: 'var(--text-muted)' }}><div className="animate-spin" style={{ width: '32px', height: '32px', margin: '0 auto 12px', border: '3px solid var(--border-color)', borderTopColor: 'var(--primary)', borderRadius: '50%' }} />Loading...</div>}>
+          <React.Suspense fallback={<StoreSkeleton />}>
             <div
               key={currentRoute.startsWith('filter') || currentRoute === 'cart' ? 'home' : currentRoute.split('?')[0]}
-              className="animate-fade"
+              className="route-enter"
             >
               {renderRoute()}
             </div>

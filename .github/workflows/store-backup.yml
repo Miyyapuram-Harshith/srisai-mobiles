@@ -1,0 +1,43 @@
+name: Encrypted store backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 20 * * *'
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    if: vars.STORE_BACKUPS_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Export configured D1 database
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.D1_EXPORT_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          umask 077
+          ./node_modules/.bin/wrangler d1 export DB --remote --output="$RUNNER_TEMP/store.sql"
+      - name: Verify recovery and encrypt
+        env:
+          BACKUP_KEY: ${{ secrets.STORE_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "${#BACKUP_KEY}" -ge 32
+          python3 scripts/verify-backup.py "$RUNNER_TEMP/store.sql"
+          printf '%s\n' "$BACKUP_KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output store.sql.gpg "$RUNNER_TEMP/store.sql"
+          printf '%s\n' "$BACKUP_KEY" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt store.sql.gpg | cmp - "$RUNNER_TEMP/store.sql"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-${{ github.run_id }}-${{ github.run_attempt }}
+          path: store.sql.gpg
+          retention-days: 14
+          if-no-files-found: error

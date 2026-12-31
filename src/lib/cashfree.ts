@@ -5,7 +5,7 @@ type Factory = (options: {mode:'sandbox'}) => {
 };
 
 let attempt: {key:string; id:string} | undefined;
-export async function testCheckout(input: object) {
+export async function testCheckout(input: object, verification = '') {
   const key = JSON.stringify(input);
   if (attempt?.key !== key) attempt = {key, id:crypto.randomUUID()};
   const {id} = attempt;
@@ -18,7 +18,8 @@ export async function testCheckout(input: object) {
     document.head.append(script);
   });
   if (!sdk.Cashfree) throw new Error('Cashfree unavailable.');
-  const {session} = await api.post<{session:string}>('/api/payments/create',{id,...input});
+  const {session} = await api.post<{session:string}>('/api/payments/create',{id,...input},
+    { headers: verification ? { 'X-Turnstile-Token':verification } : {} });
   await sdk.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:session,redirectTarget:'_modal'});
   const {paid} = await api.post<{paid:boolean}>('/api/payments/verify',{id});
   if (paid) attempt = undefined;
