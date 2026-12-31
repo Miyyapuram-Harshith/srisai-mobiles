@@ -7206,3 +7206,27 @@ dialog .mobile-drawer-content {
   .gallery-dots button::after { transition: width 160ms ease, background-color 160ms ease; }
   .mobile-header-search:active, .mobile-header-top-row button:active { transform: scale(.97); }
 }
+
+.store-sync-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  margin-block: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--bg-solid);
+  color: var(--text-main);
+  font-size: 14px;
+}
+.store-sync-notice button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}

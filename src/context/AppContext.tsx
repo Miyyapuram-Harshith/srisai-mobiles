@@ -23,6 +23,7 @@ import {
 
 interface AppContextType {
   dbLoading: boolean;
+  unavailableSections: string[];
   dbError: string | null;
   retryDbConnection: () => void;
   bypassDbConnection: () => void;
@@ -183,7 +184,8 @@ function safeReadSessionJson<T>(key: string, fallback: T, isArrayExpected = fals
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Database loading & error states
-  const [dbLoading, setDbLoading] = useState(false);
+  const [dbLoading, setDbLoading] = useState(true);
+  const [unavailableSections, setUnavailableSections] = useState<string[]>([]);
   const [dbError, setDbError] = useState<string | null>(null);
 
   // Toast notifications state
@@ -431,32 +433,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refetchInstagram = async () => {
-    try {
-      const data = await api.get<any[]>('/api/instagram-posts');
-      if (data && data.length > 0) {
-        const mapped = data.map((d: any) => ({
-          id: d.id,
-          url: d.url,
-          type: d.type,
-          thumbnailUrl: d.thumbnail_url,
-          customTitle: d.custom_title,
-          customDescription: d.custom_description,
-          displayOrder: d.display_order,
-          isFeatured: Boolean(d.is_featured),
-          isActive: d.is_active !== undefined ? Boolean(d.is_active) : true,
-          position: d.position,
-          expiryDate: d.expiry_date,
-          views: d.views,
-          clicks: d.clicks,
-          createdAt: d.created_at
-        })).sort((a: any, b: any) => a.displayOrder - b.displayOrder);
-        setInstagramPosts(mapped);
-        sessionStorage.setItem('srisai_instagram_posts', JSON.stringify(mapped));
-      } else {
-        setInstagramPosts([]);
-      }
-    } catch (err) {
-      console.warn("instagram_posts query failed.", err);
+    const data = await fetchList('/api/instagram-posts');
+    if (data && data.length > 0) {
+      const mapped = data.map((d: any) => ({
+        id: d.id,
+        url: d.url,
+        type: d.type,
+        thumbnailUrl: d.thumbnail_url,
+        customTitle: d.custom_title,
+        customDescription: d.custom_description,
+        displayOrder: d.display_order,
+        isFeatured: Boolean(d.is_featured),
+        isActive: d.is_active !== undefined ? Boolean(d.is_active) : true,
+        position: d.position,
+        expiryDate: d.expiry_date,
+        views: d.views,
+        clicks: d.clicks,
+        createdAt: d.created_at
+      })).sort((a: any, b: any) => a.displayOrder - b.displayOrder);
+      setInstagramPosts(mapped);
+      try { sessionStorage.setItem('srisai_instagram_posts', JSON.stringify(mapped)); }
+      catch { /* Storage may be unavailable in private browsing. */ }
+    } else {
       setInstagramPosts([]);
     }
   };
@@ -467,18 +465,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setDbError(null);
       setDbLoading(true);
 
-      // Execute refetches in parallel safely
-      const [catalog] = await Promise.allSettled([
-        refetchProducts(),
-        refetchBanners(),
+      // Only a successful response can replace a previously loaded list.
+      const sections = {
+        phones: refetchProducts,
+        banners: refetchBanners,
+        'flash sales': refetchFlashSales,
+        accessories: refetchAccessories,
+        'store details': refetchSettings,
+        Instagram: refetchInstagram,
+      };
+      const results = await Promise.allSettled([
+        ...Object.values(sections).map(load => load()),
         refetchAdmins(),
-        refetchFlashSales(),
-        refetchAccessories(),
-        refetchSettings(),
-        refetchInstagram(),
         ...(currentUser && currentUser.role !== 'customer' ? [refetchOrders()] : []),
         ...(currentUser?.role === 'super_admin' ? [refetchAuditLogs()] : [])
       ]);
+      setUnavailableSections(Object.keys(sections).filter((_, index) => results[index].status === 'rejected'));
+      const catalog = results[0];
       if (catalog.status === 'rejected') setDbError('The catalog is unavailable. Check your connection and retry.');
 
     } catch (err: any) {
@@ -1634,6 +1637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   return (
     <AppContext.Provider value={{
       dbLoading,
+      unavailableSections,
       dbError,
       retryDbConnection,
       bypassDbConnection,

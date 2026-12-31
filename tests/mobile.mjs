@@ -18,11 +18,17 @@ async function check(browser, width, height) {
     reducedMotion: width === 390 ? 'no-preference' : 'reduce',
   });
   const errors = [];
+  let failBanners = width === 390;
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.hostname !== 'store.test') return route.abort();
     if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/banners') {
+        if (failBanners) return route.fulfill({ status: 503, json: { success: false } });
+        const data = [{ id: 'banner', title: 'Store arrivals', image_url: '/logo.jpg', active: true, priority: 1 }];
+        return route.fulfill({ json: { success: true, data } });
+      }
       const data = url.pathname === '/api/products' ? products :
         url.pathname === '/api/settings' ? { store_name: 'Sri Sai Mobiles', store_address: 'Jagtial' } : [];
       return route.fulfill({ json: { success: true, data } });
@@ -34,6 +40,13 @@ async function check(browser, width, height) {
   }
   await page.goto('https://store.test/');
   await page.locator('.sticky-nav').waitFor();
+  if (failBanners) {
+    await page.getByText('Couldn’t refresh banners', { exact: false }).waitFor();
+    failBanners = false;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await page.locator('.store-sync-notice').waitFor({ state: 'hidden' });
+  }
+  await page.locator('.hero-carousel-container img').evaluate(image => image.decode());
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const logo = page.locator('.store-brand:visible');
   await logo.locator('img').evaluate(image => image.decode());

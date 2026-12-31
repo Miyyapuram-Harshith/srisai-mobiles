@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export const HeroCarousel: React.FC = () => {
-  const { banners } = useApp();
+  const { banners, unavailableSections } = useApp();
   const activeBanners = banners.filter(b => {
     if (!b.active) return false;
     const now = new Date();
@@ -25,7 +25,8 @@ export const HeroCarousel: React.FC = () => {
     return true;
   }).sort((a, b) => a.priority - b.priority);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [slide, setCurrentIndex] = useState(0);
+  const currentIndex = slide < activeBanners.length ? slide : 0;
   const timerRef = useRef<any>(null);
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
@@ -72,6 +73,7 @@ export const HeroCarousel: React.FC = () => {
     touchEndX.current = null;
   };
 
+  if (activeBanners.length === 0 && unavailableSections.includes('banners')) return null;
   if (activeBanners.length === 0) {
     return (
       <div
@@ -100,11 +102,11 @@ export const HeroCarousel: React.FC = () => {
   }
 
   const handlePrev = () => {
-    setCurrentIndex(prev => (prev - 1 + activeBanners.length) % activeBanners.length);
+    setCurrentIndex((currentIndex - 1 + activeBanners.length) % activeBanners.length);
   };
 
   const handleNext = () => {
-    setCurrentIndex(prev => (prev + 1) % activeBanners.length);
+    setCurrentIndex((currentIndex + 1) % activeBanners.length);
   };
 
   const handleDotClick = (index: number) => {
@@ -166,10 +168,9 @@ export const HeroCarousel: React.FC = () => {
               onLoad={(event) => { event.currentTarget.style.visibility = 'visible'; }}
               width="1200"
               height="420"
-              loading={index === 0 ? "eager" : "lazy"}
+              loading={index === currentIndex || index === currentIndex + 1 ? "eager" : "lazy"}
               decoding="async"
-              // @ts-ignore
-              fetchpriority={index === 0 ? "high" : "auto"}
+              fetchPriority={index === currentIndex ? "high" : "auto"}
               style={{
                 width: '100%',
                 height: '100%',

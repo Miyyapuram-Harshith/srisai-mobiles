@@ -48,6 +48,7 @@ const Instagram: React.FC<{ size?: number; style?: React.CSSProperties; fill?: s
 export const App: React.FC = () => {
   const {
     dbLoading,
+    unavailableSections,
     dbError,
     retryDbConnection,
     bypassDbConnection,
@@ -1382,7 +1383,7 @@ export const App: React.FC = () => {
               {sortedAccessories.length === 0 ? (
                 <div className="glass-card" style={{ padding: '80px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
                   <Tag size={48} strokeWidth={1} style={{ marginBottom: '12px' }} />
-                  <p>No accessories match your chosen filter constraints.</p>
+                  <p>{unavailableSections.includes('accessories') ? 'Accessories are temporarily unavailable.' : accessories.length ? 'No accessories match your filters.' : 'No accessories have been listed yet.'}</p>
                 </div>
               ) : (
                 <div className="grid-responsive" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))' }}>
@@ -1620,6 +1621,14 @@ export const App: React.FC = () => {
         </div>
       ) : (
         <main className="container store-main">
+          {unavailableSections.length > 0 && (
+            <div className="store-sync-notice" role="status">
+              <span>Couldn’t refresh {unavailableSections.join(', ')}. Some items may be missing or out of date.</span>
+              <button type="button" disabled={dbLoading} onClick={retryDbConnection}>
+                {dbLoading ? 'Refreshing…' : 'Retry'}
+              </button>
+            </div>
+          )}
           <React.Suspense fallback={<StoreSkeleton />}>
             <div
               key={currentRoute.startsWith('filter') || currentRoute === 'cart' ? 'home' : currentRoute.split('?')[0]}
