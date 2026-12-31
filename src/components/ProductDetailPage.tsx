@@ -381,7 +381,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                 <div style={{
                   position: 'relative',
                   width: '100%',
-                  height: '340px',
+                  height: 'clamp(210px, min(82vw, 46vh), 340px)',
                   borderRadius: '20px',
                   backgroundColor: 'black',
                   overflow: 'hidden'
@@ -402,7 +402,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                 </div>
               ) : (
                 <div 
-                  ref={mobileGalleryRef}
+                  ref={mobileGalleryRef} className="phone-gallery"
                   onScroll={(e) => {
                     const el = e.currentTarget;
                     const idx = Math.round(el.scrollLeft / (el.clientWidth || 1));
@@ -417,7 +417,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                     scrollSnapType: 'x mandatory', 
                     width: '100%', 
                     maxWidth: '100%', 
-                    height: '340px', 
+                    height: 'clamp(210px, min(82vw, 46vh), 340px)',
                     scrollbarWidth: 'none', 
                     border: '1px solid var(--border-color)', 
                     borderRadius: '20px', 
@@ -447,8 +447,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                       <img 
                         src={img} 
                         alt={`${device.modelName} photo ${i + 1}`} 
-                        loading={i === 0 ? "eager" : "lazy"} 
-                        style={{ maxHeight: '90%', maxWidth: '90%', objectFit: 'contain' }} 
+                        loading={Math.abs(i - mobileImageIndex) <= 1 ? "eager" : "lazy"}
+                        style={{ height: "90%", width: "90%", objectFit: "contain" }}
                       />
                     </div>
                   ))}
@@ -495,7 +495,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
 
             {/* Swiping Dots */}
             {device.images.length > 1 && (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '6px', margin: '4px 0' }}>
+              <div className="gallery-dots">
                 {device.images.map((_, i) => (
                   <button
                     key={i}
@@ -509,17 +509,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
                         });
                       }
                     }}
-                    style={{
-                      width: mobileImageIndex === i ? '18px' : '6px',
-                      height: '6px',
-                      borderRadius: '3px',
-                      backgroundColor: mobileImageIndex === i ? 'var(--primary)' : 'var(--text-muted)',
-                      opacity: mobileImageIndex === i ? 1 : 0.4,
-                      transition: 'all 0.2s ease',
-                      border: 'none',
-                      padding: 0,
-                      cursor: 'pointer'
-                    }}
+                    aria-pressed={mobileImageIndex === i}
                     aria-label={`Go to slide ${i + 1}`}
                   />
                 ))}
@@ -1295,7 +1285,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ deviceId }
 
       {/* Mobile Sticky Actions Bar */}
       <div 
-        className="mobile-only"
+        className="mobile-only product-actions"
         style={{
           position: 'fixed',
           bottom: 0,

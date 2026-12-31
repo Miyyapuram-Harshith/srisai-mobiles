@@ -671,8 +671,7 @@ textarea {
 
   input,
   select,
-  textarea,
-  button {
+  textarea {
     font-size: 16px !important;
     /* Prevents auto-zoom on iOS */
   }
@@ -743,7 +742,7 @@ textarea {
 .mobile-toolbar {
   display: none;
   position: sticky;
-  top: 96px;
+  top: var(--nav-height, 96px);
   z-index: 40;
   grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
   align-items: center;
@@ -1590,7 +1589,7 @@ svg {
   line-height: 1.3;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .desktop-header-row {
     display: none !important;
   }
@@ -4999,7 +4998,7 @@ svg {
   font-size: 13px;
   font-weight: 600;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
-  pointer-events: auto;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -5021,7 +5020,7 @@ svg {
 
 @media (max-width: 640px) {
   .toast-stack {
-    top: max(12px, env(safe-area-inset-top, 12px));
+    top: max(60px, env(safe-area-inset-top, 0px));
     bottom: auto;
     left: 12px;
     right: 12px;
@@ -5054,6 +5053,7 @@ svg {
 
 .mobile-sheet-panel {
   width: min(100%, 540px);
+  max-height: 88vh;
   max-height: 88dvh;
   border-radius: 24px;
   border: 1px solid var(--border-color);
@@ -5084,6 +5084,7 @@ svg {
   .mobile-sheet-panel.is-wide {
     width: 100%;
     max-width: 100%;
+    max-height: 92vh;
     max-height: 92dvh;
     border-radius: 22px 22px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -7105,4 +7106,103 @@ svg {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Keep overlays in the visible viewport, including when the keyboard is up. */
+html:has(.mobile-drawer-overlay, .mobile-sheet-backdrop, .cart-drawer-backdrop, .search-overlay-backdrop),
+html:has(.mobile-drawer-overlay, .mobile-sheet-backdrop, .cart-drawer-backdrop, .search-overlay-backdrop) body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+:is(.mobile-drawer-overlay, .mobile-sheet-backdrop, .cart-drawer-backdrop, .search-overlay-backdrop) {
+  top: var(--screen-top, 0px);
+  bottom: auto;
+  height: 100vh;
+  height: var(--screen-height, 100dvh);
+}
+
+dialog.mobile-drawer-overlay {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: var(--text-main);
+}
+dialog.mobile-drawer-overlay::backdrop { background: transparent; }
+.mobile-drawer-content, .cart-drawer-panel {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow-y: auto;
+}
+dialog .mobile-drawer-content {
+  padding-left: max(20px, env(safe-area-inset-left)) !important;
+  padding-top: max(20px, env(safe-area-inset-top)) !important;
+  padding-bottom: max(20px, env(safe-area-inset-bottom)) !important;
+}
+.mobile-drawer-content > *, .cart-drawer-body > * { flex-shrink: 0; }
+.mobile-drawer-body, .cart-drawer-body, .mobile-sheet-body { min-height: 0; }
+.mobile-sheet-backdrop .mobile-sheet-panel { max-height: min(100%, 92vh); overflow-y: auto; }
+.mobile-sort-sheet { max-height: 90%; padding-bottom: env(safe-area-inset-bottom); }
+.cart-drawer-panel { padding-right: env(safe-area-inset-right); }
+@media (max-height: 600px) {
+  .cart-drawer-panel > .cart-drawer-body { flex: none; overflow: visible; }
+  .cart-drawer-panel > * { flex-shrink: 0; }
+  .mobile-drawer-content > div[style*="overflow-y: auto"] { flex: none !important; }
+  .sticky-nav { position: relative !important; }
+  .mobile-toolbar { top: 0; }
+}
+
+.mobile-header-search span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.mobile-header-top-row button, .mobile-header-search {
+  min-height: 44px !important;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+.mobile-header-top-row > div:first-child { min-width: 0; }
+.mobile-header-top-row > div:last-child { flex-shrink: 0; }
+.mobile-header-top-row > div:first-child > div { flex-wrap: nowrap !important; }
+.mobile-header-top-row img { flex-shrink: 0; }
+@media (max-width: 420px) {
+  .mobile-header-top-row > div { gap: 2px !important; }
+  .mobile-header-top-row > div:first-child span { font-size: 14px !important; line-height: 1.1; }
+  .product-actions { padding-inline: 10px !important; }
+  .product-actions button { padding-inline: 6px !important; gap: 4px; }
+}
+@media (max-width: 768px) {
+  .route-enter:has(.product-actions) { padding-bottom: calc(74px + env(safe-area-inset-bottom)); }
+  body:has(.product-actions) .whatsapp-float-btn { display: none !important; }
+}
+@media (pointer: coarse) {
+  input, textarea, select { font-size: 16px !important; }
+}
+.phone-gallery { overscroll-behavior-x: contain; }
+.gallery-dots { display: flex; flex-wrap: wrap; justify-content: center; }
+.gallery-dots button {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  width: 36px;
+  height: 44px;
+}
+.gallery-dots button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 6px;
+  background: var(--text-muted);
+}
+.gallery-dots button[aria-pressed="true"]::after { width: 22px; background: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-dots button::after { transition: width 160ms ease, background-color 160ms ease; }
+  .mobile-header-search:active, .mobile-header-top-row button:active { transform: scale(.97); }
 }

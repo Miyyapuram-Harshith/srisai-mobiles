@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { 
@@ -43,13 +44,33 @@ export const Header: React.FC<HeaderProps> = ({
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
+  const menu = React.useRef<HTMLDialogElement>(null);
+  const header = React.useRef<HTMLElement>(null);
+
+  React.useLayoutEffect(() => {
+    const nav = header.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+    });
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useLayoutEffect(() => {
+    const dialog = menu.current;
+    if (!dialog || !isMobileMenuOpen) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isMobileMenuOpen]);
+
   const handleLogout = () => {
     setCurrentUser(null);
     navigateTo('home');
   };
 
   return (
-    <header className="glass sticky-nav" style={{
+    <header ref={header} className="glass sticky-nav" style={{
       position: 'sticky',
       top: 0,
       zIndex: 50,
@@ -458,7 +479,7 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Hamburger Button */}
             <button 
               onClick={() => setIsMobileMenuOpen(true)}
-              aria-label="Open navigation menu"
+              aria-label="Open navigation menu" aria-expanded={isMobileMenuOpen} aria-haspopup="dialog"
               className="btn-compact mobile-header-menu-btn"
               style={{
                 background: 'none',
@@ -642,20 +663,21 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Second Row: Full Width Search Bar */}
-        <div 
+        <button type="button" aria-label="Search products"
           onClick={onOpenSearch}
           className="mobile-header-search"
         >
           <Search size={15} />
           <span>Search for Apple, Samsung, OnePlus...</span>
-        </div>
+        </button>
       </div>
 
       {/* ========================================================================= */}
       {/* MOBILE HAMBURGER MENU DRAWER OVERLAY                                      */}
       {/* ========================================================================= */}
-      {isMobileMenuOpen && (
-        <div 
+      {isMobileMenuOpen && createPortal(
+        <dialog ref={menu} aria-label="Store navigation"
+          onCancel={() => setIsMobileMenuOpen(false)}
           className="mobile-drawer-overlay animate-fade" 
           style={{ zIndex: 1000 }} 
           onClick={() => setIsMobileMenuOpen(false)}
@@ -869,7 +891,7 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
           </div>
-        </div>
+        </dialog>, document.body
       )}
 
       {/* Sub-Header Navigation Row */}

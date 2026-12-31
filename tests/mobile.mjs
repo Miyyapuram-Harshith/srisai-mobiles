@@ -1,0 +1,87 @@
+// Run after npm run build with Playwright and its browsers installed.
+// Uses local build output and synthetic responses. No live account or orders.
+import assert from 'node:assert/strict';
+import { chromium, firefox, webkit } from 'playwright';
+
+const products = [{
+  id: 'phone1', name: 'Test phone', brand: 'Apple', images: ['/logo.jpg', '/logo.jpg?v=2'],
+  colors: ['Blue'], stock: 5, discount_price: 999, price: 1100, status: 'available',
+  category: 'phone', specifications: {}, features: [],
+}];
+
+async function check(browser, width, height) {
+  const engine = browser.browserType().name();
+  const page = await browser.newPage({
+    viewport: { width, height },
+    hasTouch: width <= 1024,
+    isMobile: engine !== 'firefox' && width <= 1024,
+    reducedMotion: width === 390 ? 'no-preference' : 'reduce',
+  });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'store.test') return route.abort();
+    if (url.pathname.startsWith('/api/')) {
+      const data = url.pathname === '/api/products' ? products :
+        url.pathname === '/api/settings' ? { store_name: 'Sri Sai Mobiles', store_address: 'Jagtial' } : [];
+      return route.fulfill({ json: { success: true, data } });
+    }
+    return route.fulfill({ path: 'dist' + (url.pathname === '/' ? '/index.html' : url.pathname) });
+  });
+  if (width === 320) {
+    await page.addInitScript(() => Object.defineProperty(AbortSignal, 'timeout', { value: undefined }));
+  }
+  await page.goto('https://store.test/');
+  await page.locator('.sticky-nav').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (width <= 1024) {
+    await page.locator('.mobile-header-menu-btn').click();
+    const drawer = page.locator('.mobile-drawer-content');
+    await drawer.waitFor();
+    assert.equal(await drawer.evaluate(el => el.offsetHeight), height);
+    await page.locator('[aria-label="Close navigation menu"]').click();
+    await page.locator('.mobile-header-search').click();
+    await page.locator('[aria-label="Close search overlay"]').click();
+  }
+  if (width <= 768) {
+    for (const index of [0, 1]) {
+      await page.locator('button.mobile-toolbar-btn').nth(index).click();
+      await page.locator('.mobile-drawer-overlay').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('.mobile-drawer-overlay').waitFor({ state: 'hidden' });
+    }
+  }
+  await page.locator('[title="Add to Cart"]').first().click();
+  await page.locator('.cart-updated:visible').first().waitFor();
+  await page.locator('[aria-label="Shopping cart"]:visible').first().click();
+  await page.locator('.cart-drawer-body').waitFor();
+  await page.locator('[aria-label="Close cart"]').click();
+  if (width <= 768) {
+    await page.goto('https://store.test/#product/phone1');
+    await page.locator('.product-actions').waitFor();
+    await page.locator('.gallery-dots button').nth(1).click();
+    await page.waitForFunction(() => {
+      const gallery = document.querySelector('.phone-gallery');
+      const photo = gallery.querySelectorAll('img')[1];
+      return photo.naturalWidth && Math.abs(gallery.scrollLeft - gallery.clientWidth) < 2;
+    });
+    assert.ok(await page.locator('.product-actions button').evaluateAll(buttons =>
+      buttons.every(button => button.getBoundingClientRect().right <= innerWidth)));
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log(engine, width, height, 'passed');
+}
+
+for (const engine of [webkit, chromium, firefox]) {
+  if (process.argv[2] && process.argv[2] !== engine.name()) continue;
+  const browser = await engine.launch();
+  try {
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [844, 390], [1024, 768], [1280, 900]]) {
+      await check(browser, width, height);
+    }
+  } finally {
+    await browser.close();
+  }
+}

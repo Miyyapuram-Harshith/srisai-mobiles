@@ -1,3 +1,11 @@
+// Older WebKit versions support AbortController without AbortSignal.timeout.
+export function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 export interface ApiErrorPayload {
   code: string;
   message: string;

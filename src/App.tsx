@@ -94,8 +94,7 @@ export const App: React.FC = () => {
   // Mobile responsive layout states
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [isMobileSortOpen, setIsMobileSortOpen] = useState(false);
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchCurrent, setTouchCurrent] = useState<number | null>(null);
+  const swipeStart = React.useRef<{ x: number; y: number } | null>(null);
 
   // Trigger search from suggestions
   const handleSearchSubmit = (query: string) => {
@@ -179,28 +178,36 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', handleUrlParams);
   }, []);
 
-  // Effect to handle mobile scroll locking
+  // Follow the visible screen when the software keyboard resizes or pans it.
   useEffect(() => {
-    if (isMobileFilterOpen || isMobileSortOpen) {
-      document.body.style.overflow = 'hidden';
-      const close = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
-          setIsMobileFilterOpen(false);
-          setIsMobileSortOpen(false);
-        }
-      };
-      window.addEventListener('keydown', close);
-      return () => {
-        window.removeEventListener('keydown', close);
-        document.body.style.overflow = '';
-      };
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const style = document.documentElement.style;
+    const resize = () => {
+      if (viewport.scale !== 1) return;
+      style.setProperty('--screen-height', viewport.height + 'px');
+      style.setProperty('--screen-top', viewport.offsetTop + 'px');
     };
-  }, [isMobileFilterOpen, isMobileSortOpen]);
+    resize();
+    viewport.addEventListener('resize', resize);
+    viewport.addEventListener('scroll', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      viewport.removeEventListener('scroll', resize);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileFilterOpen && !isMobileSortOpen && !isSearchOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setIsMobileFilterOpen(false);
+      setIsMobileSortOpen(false);
+      setIsSearchOpen(false);
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [isMobileFilterOpen, isMobileSortOpen, isSearchOpen]);
 
   // Close mobile overlays and handle cart route on navigation
   useEffect(() => {
@@ -211,26 +218,20 @@ export const App: React.FC = () => {
     }
   }, [currentRoute]);
 
-  // Touch handlers for swipe to close on filter drawer
+  // Leave vertical scrolling, range sliders and pinch gestures to the browser.
   const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart(e.targetTouches[0].clientX);
+    const touch = e.touches[0];
+    swipeStart.current = e.touches.length === 1 && !(e.target as Element).closest('input, select')
+      ? { x: touch.clientX, y: touch.clientY } : null;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStart !== null) {
-      setTouchCurrent(e.targetTouches[0].clientX);
-    }
-  };
-
-  const handleTouchEnd = () => {
-    if (touchStart !== null && touchCurrent !== null) {
-      const diff = touchStart - touchCurrent; // Swipe left (closing drawer from left)
-      if (diff > 80) {
-        setIsMobileFilterOpen(false);
-      }
-    }
-    setTouchStart(null);
-    setTouchCurrent(null);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || e.touches.length) return;
+    const touch = e.changedTouches[0];
+    const dx = start.x - touch.clientX;
+    if (dx > 72 && dx > Math.abs(start.y - touch.clientY) * 1.5) setIsMobileFilterOpen(false);
   };
 
   // Active filter count calculations
@@ -1710,7 +1711,7 @@ export const App: React.FC = () => {
             className="mobile-drawer-content"
             onClick={(e) => e.stopPropagation()}
             onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
+            onTouchCancel={() => { swipeStart.current = null; }}
             onTouchEnd={handleTouchEnd}
           >
             <div className="mobile-drawer-header">

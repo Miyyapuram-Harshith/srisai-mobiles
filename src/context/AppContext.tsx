@@ -7,7 +7,7 @@ import {
 } from '../types';
 import { INITIAL_ADMINS } from '../utils/seedData';
 import { checkPincodeServiceability, getEstimatedDateString } from '../utils/pincodeService';
-import { api } from '../lib/api-client';
+import { api, timeoutSignal } from '../lib/api-client';
 import { 
   mapDbProductToDevice, 
   mapDeviceToDbProduct, 
@@ -356,7 +356,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Individual Table Fetchers / Refetchers
   const fetchList = async (path: string) => {
-    const rows = await api.get<any[]>(path, { signal: AbortSignal.timeout(12000) });
+    const rows = await api.get<any[]>(path, { signal: timeoutSignal(12000) });
     if (!Array.isArray(rows)) throw new Error('Invalid response from store.');
     return rows;
   };

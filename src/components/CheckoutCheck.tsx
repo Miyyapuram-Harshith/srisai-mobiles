@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from '../lib/api-client';
+import { api, timeoutSignal } from '../lib/api-client';
 
 type Widget = {
   render(el:HTMLElement, options:Record<string,unknown>):string;
@@ -32,7 +32,7 @@ export function CheckoutCheck({onToken}:{onToken:(token:string|null)=>void}) {
       if (!disposed) { onToken(null); setFailed(true); }
     };
     onToken(null);
-    api.get<{siteKey:string|null}>('/api/checkout-config',{signal:AbortSignal.timeout(8000)})
+    api.get<{siteKey:string|null}>('/api/checkout-config',{signal:timeoutSignal(8000)})
       .then(async ({siteKey}) => {
         if (disposed) return;
         if (siteKey === null) return onToken('');
