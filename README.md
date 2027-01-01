@@ -1,6 +1,6 @@
 # Sri Sai Mobiles — Cloudflare Architecture
 
-Production-grade e-commerce application powered by Cloudflare's edge platform.
+
 
 ## Architecture 
 
